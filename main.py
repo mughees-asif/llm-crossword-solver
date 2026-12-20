@@ -14,7 +14,7 @@ from src.crossword.solvers.solver_factory import SolverFactory
 load_dotenv()
 
 
-def solve_puzzle(puzzle_file, verbose=False, model=None):
+def solve_puzzle(puzzle_file, verbose=False, model=None, puzzle_type="auto"):
     """
     Solve a crossword puzzle.
 
@@ -22,6 +22,7 @@ def solve_puzzle(puzzle_file, verbose=False, model=None):
         puzzle_file: Path to the puzzle file.
         verbose: Whether to print verbose output.
         model: The Azure deployment to use. Read from the environment if omitted.
+        puzzle_type: "standard", "cryptic", or "auto" to detect it from the clues.
 
     Returns:
         The solved puzzle and the time taken.
@@ -36,7 +37,7 @@ def solve_puzzle(puzzle_file, verbose=False, model=None):
 
     # Use the factory to create an appropriate solver
     solver = SolverFactory.create_solver(
-        puzzle=puzzle, model=model, verbose=verbose
+        puzzle=puzzle, model=model, verbose=verbose, puzzle_type=puzzle_type
     )
 
     # Solve the puzzle
@@ -66,6 +67,12 @@ def main():
         help="Azure OpenAI deployment to use (default: AZURE_OPENAI_DEPLOYMENT or gpt-4o)",
     )
     parser.add_argument(
+        "--type",
+        choices=["auto", "standard", "cryptic"],
+        default="auto",
+        help="Type of puzzle (default: detect it from the clues)",
+    )
+    parser.add_argument(
         "--verbose",
         action="store_true",
         help="Print verbose output",
@@ -83,6 +90,7 @@ def main():
         puzzle_file=args.puzzle,
         verbose=args.verbose,
         model=args.model,
+        puzzle_type=args.type,
     )
 
     print("\n--- Solved Puzzle ---")
