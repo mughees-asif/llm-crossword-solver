@@ -159,7 +159,7 @@ The sample puzzles in `data/` are:
 pytest
 ```
 
-The tests use a fake model, so they need no API key or network access.
+The tests use a synthetic model, so they need no API key or network access.
 
 ## Ideas for later
 
