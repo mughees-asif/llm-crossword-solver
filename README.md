@@ -1,160 +1,105 @@
 # LLM Crossword Solver
 
-An intelligent crossword puzzle solver powered by GPT-4o, capable of solving both standard and cryptic crosswords with specialized strategies. This implementation always uses the LLM to generate answers rather than relying on pre-provided solutions.
+Solves standard and cryptic crosswords with a large language model on Azure OpenAI. The model suggests answers for each clue, and a search picks the set that fits together best. Letters from crossing answers then help the model with the clues it missed.
 
-## Features
+The solver never sees the answer key. If a puzzle file includes answers, they are only used to score the finished grid.
 
-- **Pure LLM-based Solving**: Uses GPT-4o to generate answers for all clues, regardless of whether answers are provided in the data
-- **Intelligent Puzzle Type Detection**: Automatically detects puzzle types (standard vs. cryptic) based on clue patterns
-- **Specialized Solvers**: Uses targeted strategies for different puzzle types
-- **Factory Pattern**: Dynamically selects the appropriate solver implementation
-- **Constraint Satisfaction**: Resolves conflicts between intersecting clues
-- **Batch Processing**: Efficiently handles clues in batches to optimize API calls
-- **Performance Benchmarking**: Tracks solving times and completion rates across different puzzle difficulties
+## Setup
 
-## How It Works - Step by Step
-
-The crossword solver follows a systematic approach to solving puzzles:
-
-1. **Puzzle Loading**: Load the puzzle from a JSON file
-2. **Solver Selection**:
-   - The `SolverFactory` analyzes the puzzle characteristics
-   - Detects if it's a standard or cryptic puzzle based on clue patterns
-   - Creates the appropriate solver (standard `CrosswordSolver` or specialized `CrypticSolver`)
-3. **Puzzle Reset**: Clear any existing answers to start fresh
-4. **LLM-based Solving**:
-   - The solver always uses the LLM to generate answers, even if answers are provided in the data
-   - Difficulty determination based on grid size and clue characteristics
-   - Batch processing of clues (5 clues at a time) to optimize API calls
-5. **Answer Generation**:
-   - System prompts tailored to the puzzle difficulty and type
-   - For cryptic puzzles, specialized prompts that understand wordplay techniques
-   - Response parsing to extract candidate answers of the correct length
-6. **Constraint Satisfaction**:
-   - Sort clues by the number of candidates (most constrained first)
-   - Backtracking algorithm to find a consistent solution
-   - Check compatibility between intersecting answers
-7. **Solution Validation**: Ensure all cells are filled and constraints are satisfied
-8. **Result Presentation**: Display the completed grid and solving statistics
-
-### Key Components
-
-1. **CrosswordPuzzle Class**: Represents the crossword puzzle structure and state
-   - Handles grid management, clue placement, and validation
-   - Maintains history for undo operations
-   
-2. **CrosswordSolver Class**: Base solver for standard crosswords
-   - Uses LLM to generate candidate answers for clues
-   - Applies difficulty-based prompting strategies
-   - Resolves conflicts between intersecting answers
-
-3. **CrypticSolver Class**: Specialized solver for cryptic crosswords
-   - Extends the base solver with cryptic-specific prompting
-   - Analyzes wordplay components (anagrams, hidden words, etc.)
-   - Uses specialized prompts that understand cryptic techniques
-
-4. **SolverFactory Class**: Creates appropriate solver based on puzzle characteristics
-   - Analyzes clue patterns to identify cryptic puzzles
-   - Returns either standard or cryptic solver
-
-
-### Solver Types and Strategies
-
-#### Standard Crosswords
-
-For standard crosswords, the solver:
-- Uses direct prompting focused on general knowledge
-- Provides difficulty context to the LLM
-- Prioritizes common words and phrases
-- System prompt example (easy difficulty):
-  ```
-  You are helping to solve a crossword puzzle.
-  For each clue, provide the most likely answer that fits the length requirement.
-  ```
-
-#### Cryptic Crosswords
-
-For cryptic crosswords, the solver employs specialized techniques:
-- Analyzes clue components (definition part vs. wordplay part)
-- Identifies cryptic indicators (anagrams, hidden words, etc.)
-- Uses expert prompts with examples of cryptic solving techniques
-- Evaluates candidate answers based on wordplay understanding
-- System prompt example:
-  ```
-  You are an expert cryptic crossword solver with decades of experience. 
-  Cryptic clues contain wordplay and often have misleading surface readings.
-  [... detailed explanation of cryptic techniques ...]
-  ```
-
-### Performance Benchmarks
-
-Based on testing with provided puzzles:
-
-| Puzzle Type | Grid Size | Clues | Completion Rate | Avg. Solving Time |
-|-------------|-----------|-------|----------------|-------------------|
-| Easy        | 5x5       | 3     | 100%           | ~1.1 seconds      |
-| Medium      | 7x7       | 5     | 100%           | ~0.9 seconds      |
-| Hard        | 13x13     | 23    | Partial        | ~4.2 seconds      |
-| Cryptic     | 15x15     | 30    | Partial        | ~4.7 seconds      |
-
-The solver successfully completes easy and medium puzzles but struggles with the larger, more complex puzzles due to the combinatorial explosion of constraints.
-
-## Setup Instructions
+You need Python and a chat model deployed on Azure OpenAI. The tests have been run on Python 3.13.
 
 1. Clone this repository:
-```bash
-git clone https://github.com/lcardno10/llm-crossword.git
-cd llm-crossword
-```
+
+   ```bash
+   git clone https://github.com/mughees-asif/llm-crossword-solver.git
+   cd llm-crossword-solver
+   ```
 
 2. Create and activate a virtual environment:
-```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: .\venv\Scripts\activate
-```
 
-3. Install dependencies:
-```bash
-pip install -r requirements.txt
-```
+   ```bash
+   python -m venv venv
+   source venv/bin/activate  # On Windows: .\venv\Scripts\activate
+   ```
 
-4. Set up your environment variables:
-```bash
-cp .env.example .env  # Copy the example env
-# Edit the .env and replace with your Azure OpenAI API details:
-# OPENAI_API_VERSION=your-api-version
-# AZURE_OPENAI_ENDPOINT=your-endpoint
-# AZURE_OPENAI_API_KEY=your-api-key
-```
+3. Install the dependencies:
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. Copy the example settings, then fill in your Azure OpenAI details in `.env`:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   | Setting | Value |
+   |---|---|
+   | `OPENAI_API_VERSION` | The Azure OpenAI API version |
+   | `AZURE_OPENAI_ENDPOINT` | Your resource's endpoint |
+   | `AZURE_OPENAI_API_KEY` | Your API key |
+   | `AZURE_OPENAI_DEPLOYMENT` | The name of your model deployment (default: `gpt-4o`) |
+
+   The deployment must support JSON mode. Azure retires older models over time, so check that yours is still available.
 
 ## Usage
 
-### Solving a Single Puzzle
-
-To solve a specific puzzle:
+### Solve one puzzle
 
 ```bash
-python main.py --puzzle data/easy.json --verbose
+python main.py --puzzle data/hard.json --verbose
 ```
 
-Available options:
-- `--puzzle`: Path to the puzzle JSON file (default: data/easy.json)
-- `--model`: OpenAI model to use (default: gpt-4o)
-- `--verbose`: Print detailed output during solving
+### Benchmark several puzzles
 
-### Solving Multiple Puzzles
-
-To solve all puzzles in sequence and see a comparison:
+With no arguments, this runs the four sample puzzles. You can also give it files or folders of `.json` and `.puz` puzzles:
 
 ```bash
-python run_all_puzzles.py --verbose
+python run_all_puzzles.py
+python run_all_puzzles.py my_puzzles/ --cache --output results.json
 ```
 
-This will run through all puzzles (easy, medium, hard, and cryptic) and display a summary table with results.
+The summary shows, for each puzzle:
 
-## Puzzle Files
+- **Letters right:** the share of cells with the correct letter
+- **Clues right:** the share of clues with every letter correct
+- **Answer suggested:** the share of clues where the model suggested the correct answer, even if the search didn't choose it
+- **Calls, tokens and time:** what the run used, not counting cached replies
 
-The system supports JSON crossword files with the following structure:
+If "Answer suggested" is much higher than "Clues right", the search is choosing badly. If both are low, the model or the prompts need work.
+
+### Options
+
+Both scripts accept these:
+
+| Option | Effect |
+|---|---|
+| `--model` | The Azure deployment to use |
+| `--type` | `standard`, `cryptic`, or `auto` to detect it from the clues (default) |
+| `--rounds` | How many times to ask again about unsolved clues (default: 3, or 0 to turn this off) |
+| `--cache` | Save the model's replies in `.cache/llm` and reuse them for repeated questions |
+| `--verbose` | Show the suggested answers and each step |
+
+Leave out `--cache` when you want to see how much results vary between runs.
+
+## How it works
+
+1. **Choose a solver.** Puzzles with long clues, or with many wordplay words such as "confused" or "we hear", are treated as cryptic. This is a rule of thumb, so set `--type` if it guesses wrong.
+2. **Ask for answers.** Clues are sent in batches of five, up to four batches at a time. The model gives up to four answers per clue, each with a confidence. For cryptic clues, it works out the definition and wordplay first.
+3. **Clean up the answers.** Spaces and punctuation are removed, so "Dog's dinner" becomes `DOGSDINNER`. Answers of the wrong length are dropped.
+4. **Fill the grid.** The search finds the answers that agree where they cross and have the highest total confidence. A clue with no good answer is left out, so the rest of the grid can still be filled.
+5. **Ask again.** For clues still in doubt, the model is asked again with the letters from crossing answers, such as `C_T`. The whole grid is then filled again, so a better set of answers can replace an earlier mistake. This repeats until there is nothing new to ask, or the `--rounds` limit is reached.
+
+## Results
+
+There are no published results yet for this version. Earlier figures were removed because the old search checked its grid against the answer key.
+
+Run `python run_all_puzzles.py` to measure your own deployment. Four puzzles are too few to compare models or prompts reliably, so use a larger set for that.
+
+## Puzzle files
+
+Puzzles can be `.puz` files or JSON files like this:
 
 ```json
 {
@@ -174,95 +119,50 @@ The system supports JSON crossword files with the following structure:
 }
 ```
 
-Puzzle difficulty levels:
-- **Easy**: Simple clues, small grid (5x5)
-- **Medium**: Moderate difficulty clues, medium grid (7x7)
-- **Hard**: Challenging clues, larger grid (13x13)
-- **Cryptic**: Wordplay-based clues, complex grid (15x15)
+Rows and columns start at 0. `answer` is optional, but a puzzle without any answers can't be scored.
 
-## Key Changes Made
+The sample puzzles in `data/` are:
 
-The primary modifications to make the solver truly use the LLM:
+| File | Grid | Clues | Type |
+|---|---|---|---|
+| `easy.json` | 5x5 | 3 | Standard |
+| `medium.json` | 7x7 | 5 | Standard |
+| `hard.json` | 13x13 | 23 | Standard |
+| `cryptic.json` | 15x15 | 30 | Cryptic |
 
-1. **Forced LLM Usage**: Modified `solver.py` to always use the LLM for answer generation
-   ```python
-   # Always use LLM to solve the puzzle even if answers are provided in the data
-   if verbose:
-       logging.info("Using LLM to generate answers for all clues.")
-   return self._solve_with_llm(puzzle, verbose)
-   ```
-
-2. **Removed Pre-filled Answer Usage**: Eliminated code that would use pre-provided answers in the backtracking algorithm
-   ```python
-   # The following code was removed:
-   # if clue.answer and not clue.answered:
-   #    if verbose:
-   #        logging.info(f"Using provided answer for clue {clue_idx+1}: {clue.answer}")
-   #    puzzle.set_clue_chars(clue, list(clue.answer))
-   #    return self._backtrack(puzzle, sorted_clue_indices, candidates, index + 1, verbose)
-   ```
-
-3. **Enhanced Cryptic Solver**: Improved prompting for cryptic crosswords with detailed technique explanations
-
-4. **Batch Processing**: Optimized API usage by processing clues in small batches (5 clues at a time)
-
-5. **Retry Logic**: Added robust error handling and retry mechanisms for API calls
-
-## Project Structure
+## Project structure
 
 ```
-llm_crossword/
-├── src/                          # Source code
-│   ├── crossword/                # Main crossword package
-│   │   ├── __init__.py           # Package initialization
-│   │   ├── crossword.py          # Puzzle representation and state management
-│   │   ├── create.py             # Puzzle creation utilities
-│   │   ├── download.py           # Puzzle downloading utilities
-│   │   ├── solvers/              # Solver implementations package
-│   │   │   ├── __init__.py       # Solver package initialization
-│   │   │   ├── solver.py         # Base solver (modified to always use LLM)
-│   │   │   ├── cryptic_solver.py # Cryptic-specific solver
-│   │   │   └── solver_factory.py # Dynamic solver selection logic
-│   │   └── exceptions/           # Custom exceptions package
-│   │       ├── __init__.py       # Exceptions package initialization
-│   │       └── exceptions.py     # Custom exception definitions
-│   └── utils/                    # Utility functions package
-│       ├── __init__.py           # Utils package initialization
-│       ├── types.py              # Data type definitions (Clue, Direction, etc.)
-│       └── utils.py              # Puzzle loading and manipulation utilities
-├── tests/                        # Test suite
-│   ├── __init__.py               # Test package initialization
-│   ├── test_crossword.py         # Tests for crossword logic and puzzle state
-│   └── test_solvers.py           # Tests for all solver implementations
-├── data/                         # Puzzle data files
-│   ├── easy.json                 # Easy puzzle (5x5, 3 clues)
-│   ├── medium.json               # Medium puzzle (7x7, 5 clues)
-│   ├── hard.json                 # Hard puzzle (13x13, 23 clues)
-│   └── cryptic.json              # Cryptic puzzle (15x15, 30 clues)
-├── main.py                       # Main entry point for single puzzle solving
-├── run_all_puzzles.py            # Script to benchmark all puzzles
-├── requirements.txt              # Python dependencies
-└── README.md                     # This documentation
+├── main.py                       # Solves one puzzle
+├── run_all_puzzles.py            # Benchmarks several puzzles
+├── data/                         # Sample puzzles
+├── src/
+│   ├── evaluation.py             # Scores a grid against the answer key
+│   ├── crossword/
+│   │   ├── crossword.py          # The puzzle and its grid
+│   │   ├── create.py             # Creates puzzle files
+│   │   ├── download.py           # Downloads Guardian crosswords as .puz files
+│   │   ├── exceptions/
+│   │   └── solvers/
+│   │       ├── solver.py         # Standard solver and the steps above
+│   │       ├── cryptic_solver.py # Prompts for cryptic clues
+│   │       ├── solver_factory.py # Chooses the solver
+│   │       ├── llm.py            # Model calls, retries, caching and reply parsing
+│   │       └── search.py         # Chooses answers that fit together
+│   └── utils/                    # Data types and puzzle loading
+└── tests/
 ```
 
-## Future Improvements
+## Tests
 
-Potential enhancements for the solver:
-
-1. **Advanced Constraint Propagation**: Implement more sophisticated constraint satisfaction techniques
-2. **Multi-step Solving**: Add iterative solving approaches with feedback loops to the LLM
-3. **Answer Confidence Scoring**: Rank candidate answers by confidence level
-4. **Dynamic Temperature Adjustment**: Vary LLM temperature based on puzzle difficulty
-5. **Human-in-the-Loop**: Add capability for human intervention on difficult clues
-6. **Custom Embedding**: Create specialized embeddings for crossword vocabulary
-
-## Testing
-
-Run the test suite:
 ```bash
 pytest
 ```
 
-## License
+The tests use a fake model, so they need no API key or network access.
 
-This challenge is proprietary and confidential. Do not share or distribute.
+## Ideas for later
+
+- Ask for several independent replies per clue and favour answers that keep coming up
+- Check simple wordplay, such as anagrams and hidden words, in code
+- Let a person fill in or correct answers between rounds
