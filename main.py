@@ -2,11 +2,10 @@
 Main script to solve crossword puzzles using LLM.
 """
 
-import os
 import argparse
+import logging
 import time
 from dotenv import load_dotenv
-from openai import AzureOpenAI
 
 from src.utils.utils import load_puzzle
 from src.crossword.solvers.solver_factory import SolverFactory
@@ -15,23 +14,14 @@ from src.crossword.solvers.solver_factory import SolverFactory
 load_dotenv()
 
 
-def initialize_openai_client():
-    """Initialize the OpenAI client."""
-    return AzureOpenAI(
-        api_version=os.getenv("OPENAI_API_VERSION"),
-        azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
-        api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-    )
-
-
-def solve_puzzle(puzzle_file, verbose=False, model="gpt-4o"):
+def solve_puzzle(puzzle_file, verbose=False, model=None):
     """
     Solve a crossword puzzle.
 
     Args:
         puzzle_file: Path to the puzzle file.
         verbose: Whether to print verbose output.
-        model: The OpenAI model to use.
+        model: The Azure deployment to use. Read from the environment if omitted.
 
     Returns:
         The solved puzzle and the time taken.
@@ -44,12 +34,9 @@ def solve_puzzle(puzzle_file, verbose=False, model="gpt-4o"):
         print(f"Loaded puzzle with {len(puzzle.clues)} clues")
         print(f"Grid size: {puzzle.width}x{puzzle.height}")
 
-    # Initialize the client
-    client = initialize_openai_client()
-
     # Use the factory to create an appropriate solver
     solver = SolverFactory.create_solver(
-        puzzle=puzzle, client=client, model=model, verbose=verbose
+        puzzle=puzzle, model=model, verbose=verbose
     )
 
     # Solve the puzzle
@@ -75,8 +62,8 @@ def main():
     parser.add_argument(
         "--model",
         type=str,
-        default="gpt-4o",
-        help="OpenAI model to use",
+        default=None,
+        help="Azure OpenAI deployment to use (default: AZURE_OPENAI_DEPLOYMENT or gpt-4o)",
     )
     parser.add_argument(
         "--verbose",
@@ -85,6 +72,11 @@ def main():
     )
 
     args = parser.parse_args()
+
+    logging.basicConfig(
+        level=logging.INFO if args.verbose else logging.WARNING,
+        format="%(asctime)s - %(levelname)s - %(message)s",
+    )
 
     print(f"Solving puzzle: {args.puzzle}")
     solved_puzzle, solve_time = solve_puzzle(

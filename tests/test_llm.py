@@ -1,0 +1,107 @@
+import httpx
+import openai
+import pytest
+
+from src.crossword.solvers.llm import (
+    JsonLLM,
+    LLMError,
+    default_model,
+    normalise_answer,
+    parse_candidates,
+)
+from src.utils.types import Clue, Direction
+from tests.fakes import FakeClient, replies
+
+REQUEST = httpx.Request("POST", "https://example.test")
+
+
+def make_clue(length):
+    return Clue(
+        number=1, text="Clue", direction=Direction.ACROSS, length=length, row=0, col=0
+    )
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("OEDIPUS REX", "OEDIPUSREX"),
+        ("Dog's dinner", "DOGSDINNER"),
+        ("loose-leaf", "LOOSELEAF"),
+        (" cat ", "CAT"),
+        ("Café", "CAFE"),
+    ],
+)
+def test_normalise_answer(raw, expected):
+    assert normalise_answer(raw) == expected
+
+
+def test_parse_keeps_answers_that_fit_once_normalised():
+    reply = {"1": ["Oedipus Rex", "OEDIPUSREX", "HAMLET"]}
+
+    assert parse_candidates(reply, [make_clue(10)]) == {0: ["OEDIPUSREX"]}
+
+
+def test_parse_accepts_a_single_string():
+    assert parse_candidates({"1": "cat"}, [make_clue(3)]) == {0: ["CAT"]}
+
+
+def test_parse_gives_no_candidates_for_missing_or_malformed_entries():
+    clues = [make_clue(3), make_clue(3)]
+
+    assert parse_candidates({"1": [None, 7]}, clues) == {0: [], 1: []}
+
+
+def make_llm(client):
+    return JsonLLM(client, model="test-model", max_retries=3, retry_delay=0)
+
+
+def test_ask_retries_after_a_connection_error():
+    client = FakeClient(
+        replies(openai.APIConnectionError(request=REQUEST), {"1": ["CAT"]})
+    )
+
+    assert make_llm(client).ask("system", "user") == {"1": ["CAT"]}
+    assert len(client.calls) == 2
+
+
+@pytest.mark.parametrize("bad_reply", ["not json", "[1, 2]"])
+def test_ask_retries_after_an_unusable_reply(bad_reply):
+    client = FakeClient(replies(bad_reply, {"1": ["CAT"]}))
+
+    assert make_llm(client).ask("system", "user") == {"1": ["CAT"]}
+
+
+def test_ask_gives_up_after_max_retries():
+    client = FakeClient(lambda prompt: "not json")
+
+    with pytest.raises(LLMError):
+        make_llm(client).ask("system", "user")
+    assert len(client.calls) == 3
+
+
+def test_ask_does_not_retry_a_bad_api_key():
+    error = openai.AuthenticationError(
+        "bad key", response=httpx.Response(401, request=REQUEST), body=None
+    )
+    client = FakeClient(lambda prompt: error)
+
+    with pytest.raises(openai.AuthenticationError):
+        make_llm(client).ask("system", "user")
+    assert len(client.calls) == 1
+
+
+def test_ask_does_not_set_a_temperature():
+    """Some reasoning models reject the parameter."""
+    client = FakeClient(lambda prompt: {})
+
+    make_llm(client).ask("system", "user")
+
+    assert "temperature" not in client.calls[0]
+
+
+def test_default_model_comes_from_the_environment(monkeypatch):
+    monkeypatch.setenv("AZURE_OPENAI_DEPLOYMENT", "my-deployment")
+    assert default_model() == "my-deployment"
+
+    monkeypatch.delenv("AZURE_OPENAI_DEPLOYMENT")
+    assert default_model() == "gpt-4o"
