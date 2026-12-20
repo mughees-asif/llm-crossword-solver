@@ -257,3 +257,30 @@ class TestCrosswordPuzzle:
         assert current_grid.cells[1][2].value == "E"
         # Third cell of TEAR
         assert current_grid.cells[2][2].value == "A"
+
+    def test_clues_overlapping_with_cell(self, puzzle):
+        cat, cow, tear = puzzle.clues
+
+        # The shared first cell belongs to CAT and COW
+        assert puzzle.get_clues_overlapping_with_cell(0, 0) == [cat, cow]
+        # A cell used by a single clue
+        assert puzzle.get_clues_overlapping_with_cell(3, 2) == [tear]
+        # An unused cell
+        assert puzzle.get_clues_overlapping_with_cell(4, 4) == []
+
+    def test_across_and_down_clues_can_share_a_number(self):
+        puzzle = CrosswordPuzzle(width=3, height=3)
+        across = dict(number=1, text="Across", length=3, row=0, col=0)
+
+        puzzle.add_clue(Clue(direction=Direction.ACROSS, **across))
+        puzzle.add_clue(Clue(direction=Direction.DOWN, **across))
+
+        assert len(puzzle.clues) == 2
+
+    def test_same_number_and_direction_is_rejected(self):
+        puzzle = CrosswordPuzzle(width=3, height=3)
+        clue = dict(number=1, text="Across", direction=Direction.ACROSS, length=3, col=0)
+        puzzle.add_clue(Clue(row=0, **clue))
+
+        with pytest.raises(InvalidClueError):
+            puzzle.add_clue(Clue(row=1, **clue))

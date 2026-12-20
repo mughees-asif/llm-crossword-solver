@@ -33,9 +33,14 @@ class CrosswordPuzzle(BaseModel):
     def add_clue(self, clue: Clue) -> None:
         """Add a new clue to the puzzle"""
         
-        # check for unqiue id
-        if any(c.number == clue.number for c in self.clues):
-            raise InvalidClueError(f"Clue with number {clue.number} already exists")
+        # 1 across and 1 down can both exist, so a clue is identified by both
+        if any(
+            c.number == clue.number and c.direction == clue.direction
+            for c in self.clues
+        ):
+            raise InvalidClueError(
+                f"Clue {clue.number} {clue.direction.value} already exists"
+            )
 
         # check for valid position                     
         if not self._validate_clue_chars_position(clue):
@@ -93,9 +98,7 @@ class CrosswordPuzzle(BaseModel):
 
     def get_clues_overlapping_with_cell(self, row: int, col: int) -> List[Clue]:
         """Get all clues that overlap with a specific cell"""
-        return [
-            clue for clue in self.clues if row in clue.cells() and col in clue.cells()
-        ]
+        return [clue for clue in self.clues if (row, col) in clue.cells()]
 
     def validate_clue_chars(self, clue: Clue) -> bool:
         """Check if the current entry for a clue is correct"""
