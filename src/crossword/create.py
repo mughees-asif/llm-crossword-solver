@@ -9,8 +9,8 @@ import logging
 from pathlib import Path
 import puz
 
-from crossword.crossword import CrosswordPuzzle
-from src.utils.types import Clue, Direction, Grid
+from .crossword import CrosswordPuzzle
+from ..utils.types import Clue, Direction, Grid
 
 # Configure logging
 logging.basicConfig(
