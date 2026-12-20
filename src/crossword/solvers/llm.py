@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import time
+from dataclasses import dataclass
 from typing import Any, Dict, List
 
 import openai
@@ -22,6 +23,14 @@ TRANSIENT_ERRORS = (
     openai.RateLimitError,
     openai.InternalServerError,
 )
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """A possible answer and how sure the model is of it, from 0 to 1."""
+
+    answer: str
+    confidence: float
 
 
 class LLMError(Exception):
@@ -47,29 +56,46 @@ def normalise_answer(text: str) -> str:
     return "".join(char for char in unidecode(text) if char.isalnum()).upper()
 
 
-def parse_candidates(reply: Dict[str, Any], clues: List[Clue]) -> Dict[int, List[str]]:
+def parse_candidates(
+    reply: Dict[str, Any], clues: List[Clue]
+) -> Dict[int, List[Candidate]]:
     """
-    Read candidate answers from a reply such as {"1": ["CAT", "PET"]}.
+    Read candidates from a reply like {"1": [{"answer": "CAT", "confidence": 0.9}]}.
+
+    Plain answers, such as {"1": ["CAT", "PET"]}, are accepted too.
 
     Args:
         reply: The model's reply, keyed by the clue's position in the prompt (from 1).
         clues: The clues in the prompt, in order.
 
     Returns:
-        Candidates that fit, best first, keyed by the clue's index in `clues`.
+        Candidates that fit, in the model's order, keyed by the clue's index in `clues`.
     """
     candidates = {}
     for index, clue in enumerate(clues):
         entries = reply.get(str(index + 1), [])
-        if isinstance(entries, str):
+        if not isinstance(entries, list):
             entries = [entries]
-        elif not isinstance(entries, list):
-            entries = []
 
-        answers = [normalise_answer(e) for e in entries if isinstance(e, str)]
-        fitting = [answer for answer in answers if len(answer) == clue.length]
-        candidates[index] = list(dict.fromkeys(fitting))
+        found: Dict[str, Candidate] = {}
+        for rank, entry in enumerate(entries):
+            confidence = 0.5 / (rank + 1)  # Used when the model doesn't give one
+            if isinstance(entry, dict):
+                confidence = _read_confidence(entry.get("confidence"), confidence)
+                entry = entry.get("answer")
+            if not isinstance(entry, str):
+                continue
+            answer = normalise_answer(entry)
+            if len(answer) == clue.length and answer not in found:
+                found[answer] = Candidate(answer, confidence)
+        candidates[index] = list(found.values())
     return candidates
+
+
+def _read_confidence(value: Any, default: float) -> float:
+    if not isinstance(value, (int, float)):
+        return default
+    return max(0.0, min(1.0, float(value)))
 
 
 class JsonLLM:

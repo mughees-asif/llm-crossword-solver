@@ -28,7 +28,9 @@ def make_puzzle(texts, length=3):
 
 
 def generate(solver, puzzle):
-    return solver._generate_candidate_answers(puzzle, "easy", verbose=False)
+    """Return the candidate answers for each clue, without their confidence."""
+    candidates = solver._generate_candidate_answers(puzzle.clues, "easy")
+    return {i: [c.answer for c in found] for i, found in candidates.items()}
 
 
 @pytest.mark.parametrize("solver_class", SOLVERS)

@@ -1,11 +1,20 @@
 import pytest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 from src.crossword.crossword import CrosswordPuzzle
 from src.utils.types import Clue, Direction
 from src.crossword.solvers.solver import CrosswordSolver
 from src.crossword.solvers.cryptic_solver import CrypticSolver
 from src.crossword.solvers.solver_factory import SolverFactory
+from tests.fakes import FakeClient
+
+
+def entries(puzzle):
+    """Return what the grid shows for each clue, with _ for empty cells."""
+    return [
+        "".join(char or "_" for char in puzzle.get_current_clue_chars(clue))
+        for clue in puzzle.clues
+    ]
 
 
 @pytest.fixture(autouse=True)
@@ -103,40 +112,32 @@ class TestCrosswordSolver:
         assert solver.client == mock_client
         assert solver.model == "gpt-4o"  # Default model
 
-    def test_solve_with_answers(self, simple_puzzle, mock_client):
-        solver = CrosswordSolver(client=mock_client)
-        solved_puzzle = solver.solve(simple_puzzle)
-        
-        # Since the puzzle has answers in the clues, it should use those
-        assert solved_puzzle.validate_all() is True
-        assert solved_puzzle.get_current_clue_chars(simple_puzzle.clues[0]) == list("CAT")
-        assert solved_puzzle.get_current_clue_chars(simple_puzzle.clues[1]) == list("COW")
-        assert solved_puzzle.get_current_clue_chars(simple_puzzle.clues[2]) == list("TEAR")
+    def test_solve_fills_the_grid_from_the_model(self, simple_puzzle, mock_client):
+        solved_puzzle = CrosswordSolver(client=mock_client).solve(simple_puzzle)
 
-    @patch('src.crossword.solvers.solver.CrosswordSolver._generate_batch_candidates')
-    def test_solve_without_answers(self, mock_generate, simple_puzzle, mock_client):
-        # Clear the answers in the clues
-        for clue in simple_puzzle.clues:
-            clue.answer = None
-            
-        # Mock the candidate generation
-        mock_generate.return_value = {
-            0: ["CAT"],
-            1: ["COW"],
-            2: ["TEAR"]
-        }
-        
-        solver = CrosswordSolver(client=mock_client)
-        solved_puzzle = solver.solve(simple_puzzle)
-        
-        # Check that the solver called generate_batch_candidates
-        mock_generate.assert_called_once()
-        
-        # Check the puzzle was solved correctly
-        assert solved_puzzle.validate_all() is True
-        assert solved_puzzle.get_current_clue_chars(simple_puzzle.clues[0]) == list("CAT")
-        assert solved_puzzle.get_current_clue_chars(simple_puzzle.clues[1]) == list("COW")
-        assert solved_puzzle.get_current_clue_chars(simple_puzzle.clues[2]) == list("TEAR")
+        assert entries(solved_puzzle) == ["CAT", "COW", "TEAR"]
+        assert all(clue.answered for clue in solved_puzzle.clues)
+
+    @pytest.mark.parametrize("has_answer_key", [True, False])
+    def test_answer_key_does_not_change_the_result(self, simple_puzzle, has_answer_key):
+        """The model prefers RAT and ROW, which fit each other but are wrong."""
+        if not has_answer_key:
+            for clue in simple_puzzle.clues:
+                clue.answer = None
+        client = FakeClient(
+            lambda prompt: {"1": ["RAT", "CAT"], "2": ["ROW", "COW"], "3": ["TEAR"]}
+        )
+
+        solved_puzzle = CrosswordSolver(client=client).solve(simple_puzzle)
+
+        assert entries(solved_puzzle) == ["RAT", "ROW", "TEAR"]
+
+    def test_one_unanswered_clue_leaves_the_rest_filled(self, simple_puzzle):
+        client = FakeClient(lambda prompt: {"1": ["CAT"], "2": [], "3": ["TEAR"]})
+
+        solved_puzzle = CrosswordSolver(client=client).solve(simple_puzzle)
+
+        assert entries(solved_puzzle) == ["CAT", "C__", "TEAR"]
 
     def test_determine_difficulty(self, simple_puzzle, mock_client):
         solver = CrosswordSolver(client=mock_client)
