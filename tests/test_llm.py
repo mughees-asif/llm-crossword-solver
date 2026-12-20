@@ -3,6 +3,7 @@ import openai
 import pytest
 
 from src.crossword.solvers.llm import (
+    Candidate,
     JsonLLM,
     LLMError,
     default_model,
@@ -36,19 +37,52 @@ def test_normalise_answer(raw, expected):
 
 
 def test_parse_keeps_answers_that_fit_once_normalised():
-    reply = {"1": ["Oedipus Rex", "OEDIPUSREX", "HAMLET"]}
+    reply = {"1": [{"answer": "Oedipus Rex", "confidence": 0.9}, {"answer": "HAMLET"}]}
 
-    assert parse_candidates(reply, [make_clue(10)]) == {0: ["OEDIPUSREX"]}
+    assert parse_candidates(reply, [make_clue(10)]) == {
+        0: [Candidate(answer="OEDIPUSREX", confidence=0.9)]
+    }
+
+
+def test_parse_keeps_the_first_of_repeated_answers():
+    reply = {
+        "1": [
+            {"answer": "CAT", "confidence": 0.9},
+            {"answer": "cat", "confidence": 0.2},
+        ]
+    }
+
+    assert parse_candidates(reply, [make_clue(3)]) == {
+        0: [Candidate(answer="CAT", confidence=0.9)]
+    }
+
+
+def test_parse_ranks_plain_answers_by_order():
+    first, second = parse_candidates({"1": ["CAT", "PET"]}, [make_clue(3)])[0]
+
+    assert (first.answer, second.answer) == ("CAT", "PET")
+    assert first.confidence > second.confidence
 
 
 def test_parse_accepts_a_single_string():
-    assert parse_candidates({"1": "cat"}, [make_clue(3)]) == {0: ["CAT"]}
+    assert [c.answer for c in parse_candidates({"1": "cat"}, [make_clue(3)])[0]] == [
+        "CAT"
+    ]
+
+
+@pytest.mark.parametrize(
+    "confidence, expected", [(90, 1.0), (-1, 0.0), ("high", 0.5), (None, 0.5)]
+)
+def test_parse_tolerates_odd_confidence_values(confidence, expected):
+    reply = {"1": [{"answer": "CAT", "confidence": confidence}]}
+
+    assert parse_candidates(reply, [make_clue(3)])[0][0].confidence == expected
 
 
 def test_parse_gives_no_candidates_for_missing_or_malformed_entries():
     clues = [make_clue(3), make_clue(3)]
 
-    assert parse_candidates({"1": [None, 7]}, clues) == {0: [], 1: []}
+    assert parse_candidates({"1": [None, 7, {}]}, clues) == {0: [], 1: []}
 
 
 def make_llm(client):

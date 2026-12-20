@@ -11,7 +11,15 @@ from openai import AzureOpenAI
 
 from ..crossword import CrosswordPuzzle
 from ...utils.types import Clue
-from .llm import JsonLLM, LLMError, create_client, default_model, parse_candidates
+from .llm import (
+    Candidate,
+    JsonLLM,
+    LLMError,
+    create_client,
+    default_model,
+    parse_candidates,
+)
+from .search import best_fill
 
 logger = logging.getLogger(__name__)
 
@@ -66,14 +74,16 @@ class CrosswordSolver:
 
     def solve(self, puzzle: CrosswordPuzzle, verbose: bool = False) -> CrosswordPuzzle:
         """
-        Solve the given crossword puzzle.
+        Fill in as much of the puzzle as possible.
+
+        Any answers in the puzzle data are ignored. Use them to score the result.
 
         Args:
             puzzle: The crossword puzzle to solve.
             verbose: Whether to print verbose output.
 
         Returns:
-            The solved puzzle.
+            The same puzzle, with the chosen answers in its grid.
         """
         # First, reset the puzzle to make sure we start fresh
         puzzle.reset()
@@ -82,40 +92,29 @@ class CrosswordSolver:
             logger.info(f"Solving puzzle with {len(puzzle.clues)} clues")
             logger.info(f"Grid size: {puzzle.width}x{puzzle.height}")
 
-        # Always use LLM to solve the puzzle even if answers are provided in the data
-        if verbose:
-            logger.info("Using LLM to generate answers for all clues.")
-        return self._solve_with_llm(puzzle, verbose)
+        # The model and the search only get copies without answers, so the answer
+        # key can't influence the result
+        clues = [clue.model_copy(update={"answer": None}) for clue in puzzle.clues]
 
-    def _solve_with_llm(
-        self, puzzle: CrosswordPuzzle, verbose: bool
-    ) -> CrosswordPuzzle:
-        """
-        Solve the puzzle using LLM to generate answers.
-
-        Args:
-            puzzle: The crossword puzzle to solve.
-            verbose: Whether to print verbose output.
-
-        Returns:
-            The solved puzzle.
-        """
-        # 1. First, identify puzzle difficulty to adjust our strategy
         difficulty = self._determine_difficulty(puzzle)
         if verbose:
             logger.info(f"Determined puzzle difficulty: {difficulty}")
 
-        # 2. Generate candidate answers for each clue
-        candidates = self._generate_candidate_answers(puzzle, difficulty, verbose)
+        candidates = self._generate_candidate_answers(clues, difficulty)
         if verbose:
-            logger.info(
-                f"Generated {sum(len(cands) for cands in candidates.values())} candidate answers"
-            )
+            for index, clue in enumerate(clues):
+                found = ", ".join(
+                    f"{c.answer} ({c.confidence:.2f})" for c in candidates[index]
+                )
+                logger.info(f"Clue {index + 1}: '{clue.text}' - {found or 'no answer'}")
 
-        # 3. Solve the crossword using constraint satisfaction
-        solved_puzzle = self._solve_with_constraints(puzzle, candidates, verbose)
+        chosen = best_fill(clues, candidates)
+        for index, answer in chosen.items():
+            puzzle.set_clue_chars(puzzle.clues[index], list(answer))
+        if verbose:
+            logger.info(f"Filled in {len(chosen)} of {len(clues)} clues")
 
-        return solved_puzzle
+        return puzzle
 
     def _determine_difficulty(self, puzzle: CrosswordPuzzle) -> str:
         """
@@ -144,23 +143,22 @@ class CrosswordSolver:
             return "hard"
 
     def _generate_candidate_answers(
-        self, puzzle: CrosswordPuzzle, difficulty: str, verbose: bool
-    ) -> Dict[int, List[str]]:
+        self, clues: List[Clue], difficulty: str
+    ) -> Dict[int, List[Candidate]]:
         """
         Generate candidate answers for each clue using LLM.
 
         Args:
-            puzzle: The crossword puzzle.
+            clues: The clues to answer.
             difficulty: The determined difficulty.
-            verbose: Whether to print verbose output.
 
         Returns:
             Dictionary mapping clue indexes to lists of candidate answers.
         """
-        starts = range(0, len(puzzle.clues), BATCH_SIZE)
+        starts = range(0, len(clues), BATCH_SIZE)
 
-        def generate(start: int) -> Dict[int, List[str]]:
-            batch = puzzle.clues[start : start + BATCH_SIZE]
+        def generate(start: int) -> Dict[int, List[Candidate]]:
+            batch = clues[start : start + BATCH_SIZE]
             try:
                 return self._generate_batch_candidates(batch, difficulty)
             except LLMError as error:
@@ -170,25 +168,14 @@ class CrosswordSolver:
         with ThreadPoolExecutor(MAX_PARALLEL_CALLS) as pool:
             batches = list(pool.map(generate, starts))
 
-        candidates = {
+        return {
             index: batches[index // BATCH_SIZE].get(index % BATCH_SIZE, [])
-            for index in range(len(puzzle.clues))
+            for index in range(len(clues))
         }
-
-        if verbose:
-            for index, clue in enumerate(puzzle.clues):
-                logger.info(
-                    "Clue %d: '%s' - Top candidates: %s",
-                    index + 1,
-                    clue.text,
-                    candidates[index][:3],
-                )
-
-        return candidates
 
     def _generate_batch_candidates(
         self, clues: List[Clue], difficulty: str
-    ) -> Dict[int, List[str]]:
+    ) -> Dict[int, List[Candidate]]:
         """
         Generate candidate answers for a batch of clues using LLM.
 
@@ -251,109 +238,12 @@ class CrosswordSolver:
     def _reply_instructions(self) -> str:
         """Return the part of the user prompt that asks for JSON."""
         return (
-            "For each clue, provide the best answer and any alternatives. "
+            "For each clue, provide the best answer and up to 3 alternatives. "
             "For multi-word answers, provide them as single words without spaces "
-            "(e.g., 'OEDIPUSREX' not 'OEDIPUS REX'). Format your response as a JSON "
-            "object with clue numbers as keys and arrays of possible answers as "
-            "values. List the most likely answer first."
+            "(e.g., 'OEDIPUSREX' not 'OEDIPUS REX'). Give each answer a confidence "
+            "from 0 to 1: how likely it is to be correct. "
+            "Format your response as a JSON object with clue numbers as keys and "
+            "the most likely answer first, like this:\n"
+            '{"1": [{"answer": "CAT", "confidence": 0.9}, '
+            '{"answer": "PET", "confidence": 0.05}]}'
         )
-
-    def _solve_with_constraints(
-        self, puzzle: CrosswordPuzzle, candidates: Dict[int, List[str]], verbose: bool
-    ) -> CrosswordPuzzle:
-        """
-        Solve the crossword using constraint satisfaction with the candidate answers.
-
-        Args:
-            puzzle: The crossword puzzle.
-            candidates: Dictionary of candidate answers for each clue.
-            verbose: Whether to print verbose output.
-
-        Returns:
-            The solved puzzle.
-        """
-        # Start by sorting clues by number of candidates (most constrained first)
-        sorted_clue_indices = sorted(
-            candidates.keys(), key=lambda idx: len(candidates[idx])
-        )
-
-        # Try to solve with backtracking
-        success = self._backtrack(puzzle, sorted_clue_indices, candidates, 0, verbose)
-
-        if not success and verbose:
-            logger.warning("Backtracking failed to find a complete solution.")
-
-        return puzzle
-
-    def _backtrack(
-        self,
-        puzzle: CrosswordPuzzle,
-        sorted_clue_indices: List[int],
-        candidates: Dict[int, List[str]],
-        index: int,
-        verbose: bool,
-    ) -> bool:
-        """
-        Backtracking algorithm to solve the puzzle with constraints.
-
-        Args:
-            puzzle: The crossword puzzle.
-            sorted_clue_indices: List of clue indices sorted by constraint.
-            candidates: Dictionary of candidate answers for each clue.
-            index: Current index in the sorted_clue_indices list.
-            verbose: Whether to print verbose output.
-
-        Returns:
-            True if a valid solution was found, False otherwise.
-        """
-        # Base case: if we've processed all clues, check if the puzzle is valid
-        if index >= len(sorted_clue_indices):
-            return puzzle.validate_all()
-
-        # Get the current clue index and the corresponding clue
-        clue_idx = sorted_clue_indices[index]
-        clue = puzzle.clues[clue_idx]
-
-        # Try each candidate answer
-        for candidate in candidates.get(clue_idx, []):
-            # Check if this candidate is compatible with existing filled cells
-            if self._is_compatible(puzzle, clue, candidate):
-                # Try this candidate
-                if verbose:
-                    logger.info(
-                        f"Trying '{candidate}' for clue {clue_idx+1}: '{clue.text}'"
-                    )
-
-                puzzle.set_clue_chars(clue, list(candidate))
-
-                # Recursively solve the rest
-                if self._backtrack(
-                    puzzle, sorted_clue_indices, candidates, index + 1, verbose
-                ):
-                    return True
-
-                # If we get here, this candidate didn't work, so undo
-                puzzle.undo()
-
-        # No candidates worked
-        return False
-
-    def _is_compatible(
-        self, puzzle: CrosswordPuzzle, clue: Clue, candidate: str
-    ) -> bool:
-        """
-        Check if a candidate answer is compatible with existing filled cells.
-
-        Args:
-            puzzle: The crossword puzzle.
-            clue: The clue we're checking.
-            candidate: The candidate answer to check.
-
-        Returns:
-            True if the candidate is compatible, False otherwise.
-        """
-        for i, (row, col) in enumerate(clue.cells()):
-            cell = puzzle.current_grid.cells[row][col]
-            if cell.value is not None and cell.value != candidate[i]:
-                return False
-        return True
