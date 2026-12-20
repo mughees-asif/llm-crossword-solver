@@ -19,7 +19,7 @@ from .llm import (
     default_model,
     parse_candidates,
 )
-from .search import best_fill
+from .search import best_fill, clues_in_doubt, crossing_pattern, merge_candidates
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,7 @@ class CrosswordSolver:
         model: Optional[str] = None,
         max_retries: int = 3,
         retry_delay: float = 1.0,
+        max_rounds: int = 3,
     ):
         """
         Initialize the CrosswordSolver.
@@ -47,10 +48,13 @@ class CrosswordSolver:
             model: The Azure deployment to use. Read from the environment if omitted.
             max_retries: Maximum number of retries for API calls.
             retry_delay: Seconds to wait before the first retry. Doubles each time.
+            max_rounds: How many times to ask again about unsolved clues, using the
+                letters from crossing answers. 0 asks about each clue only once.
         """
         self.client = client or create_client()
         self.model = model or default_model()
         self.llm = JsonLLM(self.client, self.model, max_retries, retry_delay)
+        self.max_rounds = max_rounds
 
     def parse_length_pattern(self, clue_text: str) -> Optional[List[int]]:
         """
@@ -108,13 +112,59 @@ class CrosswordSolver:
                 )
                 logger.info(f"Clue {index + 1}: '{clue.text}' - {found or 'no answer'}")
 
-        chosen = best_fill(clues, candidates)
+        chosen = self._refine(clues, candidates, difficulty, verbose)
         for index, answer in chosen.items():
             puzzle.set_clue_chars(puzzle.clues[index], list(answer))
         if verbose:
             logger.info(f"Filled in {len(chosen)} of {len(clues)} clues")
 
         return puzzle
+
+    def _refine(
+        self,
+        clues: List[Clue],
+        candidates: Dict[int, List[Candidate]],
+        difficulty: str,
+        verbose: bool,
+    ) -> Dict[int, str]:
+        """
+        Choose answers, then ask again about the clues that are still in doubt.
+
+        New answers are added to `candidates`, and the whole grid is chosen again each
+        round. This lets a better set of answers replace an earlier mistake.
+
+        Returns:
+            The chosen answers, keyed by clue index.
+        """
+        chosen = best_fill(clues, candidates)
+        asked = set()
+
+        for round_number in range(1, self.max_rounds + 1):
+            questions = []
+            for index in clues_in_doubt(clues, candidates, chosen):
+                pattern = crossing_pattern(index, clues, chosen)
+                # Skip clues with no letters to add, or with every letter known
+                has_new_letters = pattern.strip("_") and "_" in pattern
+                if has_new_letters and (index, pattern) not in asked:
+                    questions.append((index, pattern))
+            if not questions:
+                break
+            asked.update(questions)
+            if verbose:
+                logger.info(f"Round {round_number}: asking about {len(questions)} clues")
+
+            found = self._generate_candidate_answers(
+                [clues[index] for index, _ in questions],
+                difficulty,
+                [pattern for _, pattern in questions],
+            )
+            for position, (index, _) in enumerate(questions):
+                candidates[index] = merge_candidates(
+                    candidates[index], found[position]
+                )
+            chosen = best_fill(clues, candidates)
+
+        return chosen
 
     def _determine_difficulty(self, puzzle: CrosswordPuzzle) -> str:
         """
@@ -134,7 +184,10 @@ class CrosswordSolver:
             return "hard"
 
     def _generate_candidate_answers(
-        self, clues: List[Clue], difficulty: str
+        self,
+        clues: List[Clue],
+        difficulty: str,
+        patterns: Optional[List[str]] = None,
     ) -> Dict[int, List[Candidate]]:
         """
         Generate candidate answers for each clue using LLM.
@@ -142,6 +195,7 @@ class CrosswordSolver:
         Args:
             clues: The clues to answer.
             difficulty: The determined difficulty.
+            patterns: The known letters of each answer, such as "C_T".
 
         Returns:
             Dictionary mapping clue indexes to lists of candidate answers.
@@ -149,9 +203,11 @@ class CrosswordSolver:
         starts = range(0, len(clues), BATCH_SIZE)
 
         def generate(start: int) -> Dict[int, List[Candidate]]:
-            batch = clues[start : start + BATCH_SIZE]
+            batch = slice(start, start + BATCH_SIZE)
             try:
-                return self._generate_batch_candidates(batch, difficulty)
+                return self._generate_batch_candidates(
+                    clues[batch], difficulty, patterns[batch] if patterns else None
+                )
             except LLMError as error:
                 logger.error("No answers for clues from %d: %s", start + 1, error)
                 return {}
@@ -165,7 +221,10 @@ class CrosswordSolver:
         }
 
     def _generate_batch_candidates(
-        self, clues: List[Clue], difficulty: str
+        self,
+        clues: List[Clue],
+        difficulty: str,
+        patterns: Optional[List[str]] = None,
     ) -> Dict[int, List[Candidate]]:
         """
         Generate candidate answers for a batch of clues using LLM.
@@ -173,12 +232,13 @@ class CrosswordSolver:
         Args:
             clues: The batch of clues to process.
             difficulty: The determined difficulty.
+            patterns: The known letters of each answer in the batch.
 
         Returns:
             Dictionary mapping batch indexes to lists of candidate answers.
         """
         reply = self.llm.ask(
-            self._system_prompt(difficulty), self._user_prompt(clues)
+            self._system_prompt(difficulty), self._user_prompt(clues, patterns)
         )
         return parse_candidates(reply, clues)
 
@@ -195,18 +255,25 @@ class CrosswordSolver:
             "most likely answer that fits the length requirement."
         )
 
-    def _user_prompt(self, clues: List[Clue]) -> str:
+    def _user_prompt(
+        self, clues: List[Clue], patterns: Optional[List[str]] = None
+    ) -> str:
         """Return the user prompt: the clues, then the required reply format."""
         lines = [
             f"{index + 1}. {self._describe_clue(clue)}"
             for index, clue in enumerate(clues)
         ]
-        return (
-            "Please solve the following crossword clues:\n\n"
-            + "\n".join(lines)
-            + "\n\n"
-            + self._reply_instructions()
-        )
+        sections = ["Please solve the following crossword clues:"]
+        if patterns:
+            lines = [f"{line} [{pattern}]" for line, pattern in zip(lines, patterns)]
+            sections.append(
+                "The letters in square brackets come from crossing answers and are "
+                "probably right. Each _ is an unknown letter. Prefer answers that "
+                "match, and give low confidence to any that fit the letters but not "
+                "the clue."
+            )
+        sections += ["\n".join(lines), self._reply_instructions()]
+        return "\n\n".join(sections)
 
     def _describe_clue(self, clue: Clue) -> str:
         """Return the clue text with its answer length and word structure."""
