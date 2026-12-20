@@ -166,3 +166,7 @@ The tests use a fake model, so they need no API key or network access.
 - Ask for several independent replies per clue and favour answers that keep coming up
 - Check simple wordplay, such as anagrams and hidden words, in code
 - Let a person fill in or correct answers between rounds
+
+## License
+
+[MIT](LICENSE)
