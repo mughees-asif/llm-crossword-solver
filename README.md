@@ -121,13 +121,13 @@ Puzzles can be `.puz` files or JSON files like this:
 
 Rows and columns start at 0. `answer` is optional, but a puzzle without any answers can't be scored.
 
-The sample puzzles in `data/` are:
+The sample puzzles in `data/` are below. The clues in `hard.json` and `cryptic.json` were written for this project.
 
 | File | Grid | Clues | Type |
 |---|---|---|---|
 | `easy.json` | 5x5 | 3 | Standard |
 | `medium.json` | 7x7 | 5 | Standard |
-| `hard.json` | 13x13 | 23 | Standard |
+| `hard.json` | 13x13 | 24 | Standard |
 | `cryptic.json` | 15x15 | 30 | Cryptic |
 
 ## Project structure

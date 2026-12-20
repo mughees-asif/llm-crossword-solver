@@ -3,1114 +3,244 @@
     "height": 13,
     "clues": [
         {
-            "number": 1,
-            "text": "Greek tragedy (7,3)",
-            "direction": "across",
-            "length": 10,
-            "row": 0,
-            "col": 1,
-            "answer": "OEDIPUSREX",
-            "answered": false
-        },
-        {
-            "number": 2,
-            "text": "A year (3,5)",
-            "direction": "across",
-            "length": 8,
-            "row": 2,
-            "col": 0,
-            "answer": "PERANNUM",
-            "answered": false
-        },
-        {
             "number": 3,
-            "text": "Elliptical shape (4)",
+            "text": "Little (5)",
             "direction": "across",
-            "length": 4,
-            "row": 2,
-            "col": 9,
-            "answer": "OVAL",
-            "answered": false
-        },
-        {
-            "number": 4,
-            "text": "Feeling of discomfort (4)",
-            "direction": "across",
-            "length": 4,
-            "row": 4,
+            "length": 5,
+            "row": 1,
             "col": 1,
-            "answer": "ACHE",
+            "answer": "SMALL",
             "answered": false
         },
         {
             "number": 5,
-            "text": "Kernel (7)",
+            "text": "Distance to the bottom (5)",
             "direction": "across",
-            "length": 7,
-            "row": 4,
-            "col": 6,
-            "answer": "ESSENCE",
-            "answered": false
-        },
-        {
-            "number": 6,
-            "text": "Safety equipment for a biker, say (5,6)",
-            "direction": "across",
-            "length": 11,
-            "row": 6,
-            "col": 1,
-            "answer": "CRASHHELMET",
+            "length": 5,
+            "row": 1,
+            "col": 7,
+            "answer": "DEPTH",
             "answered": false
         },
         {
             "number": 7,
-            "text": "Perform tricks (7)",
+            "text": "Aircraft detection system (5)",
             "direction": "across",
-            "length": 7,
-            "row": 8,
-            "col": 0,
-            "answer": "CONJURE",
+            "length": 5,
+            "row": 3,
+            "col": 1,
+            "answer": "RADAR",
             "answered": false
         },
         {
             "number": 8,
-            "text": "Prickly seed case (4)",
+            "text": "Divisible by two (4)",
             "direction": "across",
             "length": 4,
-            "row": 8,
-            "col": 8,
-            "answer": "BURR",
-            "answered": false
-        },
-        {
-            "number": 9,
-            "text": "Squad (4)",
-            "direction": "across",
-            "length": 4,
-            "row": 10,
-            "col": 0,
-            "answer": "TEAM",
+            "row": 3,
+            "col": 7,
+            "answer": "EVEN",
             "answered": false
         },
         {
             "number": 10,
-            "text": "Impasse (8)",
+            "text": "Frozen dessert served in a cone (3,5)",
             "direction": "across",
             "length": 8,
-            "row": 10,
-            "col": 5,
-            "answer": "DEADLOCK",
-            "answered": false
-        },
-        {
-            "number": 11,
-            "text": "Mess (4,6)",
-            "direction": "across",
-            "length": 10,
-            "row": 12,
-            "col": 2,
-            "answer": "DOGSDINNER",
-            "answered": false
-        },
-        {
-            "number": 12,
-            "text": "Greek letter (5)",
-            "direction": "down",
-            "length": 5,
-            "row": 0,
-            "col": 1,
-            "answer": "OMEGA",
+            "row": 5,
+            "col": 0,
+            "answer": "ICECREAM",
             "answered": false
         },
         {
             "number": 13,
-            "text": "Greek money, formerly (7)",
-            "direction": "down",
-            "length": 7,
-            "row": 0,
-            "col": 3,
-            "answer": "DRACHMA",
+            "text": "Apiece (4)",
+            "direction": "across",
+            "length": 4,
+            "row": 5,
+            "col": 9,
+            "answer": "EACH",
             "answered": false
         },
         {
             "number": 14,
-            "text": "Small and weak (4)",
-            "direction": "down",
+            "text": "Principal (4)",
+            "direction": "across",
             "length": 4,
-            "row": 0,
-            "col": 5,
-            "answer": "PUNY",
+            "row": 7,
+            "col": 0,
+            "answer": "MAIN",
             "answered": false
         },
         {
             "number": 15,
-            "text": "Academic term (8)",
-            "direction": "down",
+            "text": "When the sea covers most of the beach (4,4)",
+            "direction": "across",
             "length": 8,
-            "row": 0,
-            "col": 7,
-            "answer": "SEMESTER",
-            "answered": false
-        },
-        {
-            "number": 16,
-            "text": "Call up (5)",
-            "direction": "down",
-            "length": 5,
-            "row": 0,
-            "col": 9,
-            "answer": "EVOKE",
+            "row": 7,
+            "col": 5,
+            "answer": "HIGHTIDE",
             "answered": false
         },
         {
             "number": 17,
-            "text": "Surgical knife (6)",
-            "direction": "down",
-            "length": 6,
-            "row": 1,
-            "col": 11,
-            "answer": "LANCET",
+            "text": "Restaurant list (4)",
+            "direction": "across",
+            "length": 4,
+            "row": 9,
+            "col": 2,
+            "answer": "MENU",
             "answered": false
         },
         {
             "number": 18,
-            "text": "Parlour game (8)",
-            "direction": "down",
-            "length": 8,
-            "row": 5,
-            "col": 5,
-            "answer": "CHARADES",
-            "answered": false
-        },
-        {
-            "number": 19,
-            "text": "Bragged (6)",
-            "direction": "down",
-            "length": 6,
-            "row": 6,
-            "col": 1,
-            "answer": "CROWED",
-            "answered": false
-        },
-        {
-            "number": 20,
-            "text": "Schmaltzy (7)",
-            "direction": "down",
-            "length": 7,
-            "row": 6,
-            "col": 9,
-            "answer": "MAUDLIN",
+            "text": "Request to a waiter (5)",
+            "direction": "across",
+            "length": 5,
+            "row": 9,
+            "col": 7,
+            "answer": "ORDER",
             "answered": false
         },
         {
             "number": 21,
-            "text": "Huge (5)",
-            "direction": "down",
+            "text": "Name of a book (5)",
+            "direction": "across",
             "length": 5,
-            "row": 8,
-            "col": 3,
-            "answer": "JUMBO",
+            "row": 11,
+            "col": 1,
+            "answer": "TITLE",
             "answered": false
         },
         {
             "number": 22,
-            "text": "Fast car or fast driver (5)",
-            "direction": "down",
+            "text": "Spanish square (5)",
+            "direction": "across",
             "length": 5,
-            "row": 8,
-            "col": 11,
-            "answer": "RACER",
+            "row": 11,
+            "col": 7,
+            "answer": "PLAZA",
             "answered": false
         },
         {
-            "number": 23,
-            "text": "Travellers who followed a star (4)",
+            "number": 1,
+            "text": "Person with a login (4)",
+            "direction": "down",
+            "length": 4,
+            "row": 0,
+            "col": 1,
+            "answer": "USER",
+            "answered": false
+        },
+        {
+            "number": 2,
+            "text": "Set, as a table (4)",
+            "direction": "down",
+            "length": 4,
+            "row": 0,
+            "col": 3,
+            "answer": "LAID",
+            "answered": false
+        },
+        {
+            "number": 4,
+            "text": "Big (5)",
+            "direction": "down",
+            "length": 5,
+            "row": 1,
+            "col": 5,
+            "answer": "LARGE",
+            "answered": false
+        },
+        {
+            "number": 5,
+            "text": "Vision during sleep (5)",
+            "direction": "down",
+            "length": 5,
+            "row": 1,
+            "col": 7,
+            "answer": "DREAM",
+            "answered": false
+        },
+        {
+            "number": 6,
+            "text": "Birthday gift (7)",
+            "direction": "down",
+            "length": 7,
+            "row": 1,
+            "col": 9,
+            "answer": "PRESENT",
+            "answered": false
+        },
+        {
+            "number": 9,
+            "text": "Opposite of an alkali (4)",
+            "direction": "down",
+            "length": 4,
+            "row": 4,
+            "col": 11,
+            "answer": "ACID",
+            "answered": false
+        },
+        {
+            "number": 11,
+            "text": "Informal talk (4)",
+            "direction": "down",
+            "length": 4,
+            "row": 5,
+            "col": 1,
+            "answer": "CHAT",
+            "answered": false
+        },
+        {
+            "number": 12,
+            "text": "Happy with one's lot (7)",
+            "direction": "down",
+            "length": 7,
+            "row": 5,
+            "col": 3,
+            "answer": "CONTENT",
+            "answered": false
+        },
+        {
+            "number": 15,
+            "text": "Home (5)",
+            "direction": "down",
+            "length": 5,
+            "row": 7,
+            "col": 5,
+            "answer": "HOUSE",
+            "answered": false
+        },
+        {
+            "number": 16,
+            "text": "Band (5)",
+            "direction": "down",
+            "length": 5,
+            "row": 7,
+            "col": 7,
+            "answer": "GROUP",
+            "answered": false
+        },
+        {
+            "number": 19,
+            "text": "Share out cards (4)",
             "direction": "down",
             "length": 4,
             "row": 9,
-            "col": 7,
-            "answer": "MAGI",
+            "col": 9,
+            "answer": "DEAL",
+            "answered": false
+        },
+        {
+            "number": 20,
+            "text": "Enjoyed a novel (4)",
+            "direction": "down",
+            "length": 4,
+            "row": 9,
+            "col": 11,
+            "answer": "READ",
             "answered": false
         }
-    ],
-    "grid_history": [
-        {
-            "width": 13,
-            "height": 13,
-            "cells": [
-                [
-                    {
-                        "row": 0,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 0,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 0,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 0,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 0,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 0,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 0,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 0,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 0,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 0,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 0,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 0,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 0,
-                        "col": 12,
-                        "value": null
-                    }
-                ],
-                [
-                    {
-                        "row": 1,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 1,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 1,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 1,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 1,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 1,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 1,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 1,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 1,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 1,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 1,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 1,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 1,
-                        "col": 12,
-                        "value": null
-                    }
-                ],
-                [
-                    {
-                        "row": 2,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 2,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 2,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 2,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 2,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 2,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 2,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 2,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 2,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 2,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 2,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 2,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 2,
-                        "col": 12,
-                        "value": null
-                    }
-                ],
-                [
-                    {
-                        "row": 3,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 3,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 3,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 3,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 3,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 3,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 3,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 3,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 3,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 3,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 3,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 3,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 3,
-                        "col": 12,
-                        "value": null
-                    }
-                ],
-                [
-                    {
-                        "row": 4,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 4,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 4,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 4,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 4,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 4,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 4,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 4,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 4,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 4,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 4,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 4,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 4,
-                        "col": 12,
-                        "value": null
-                    }
-                ],
-                [
-                    {
-                        "row": 5,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 5,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 5,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 5,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 5,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 5,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 5,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 5,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 5,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 5,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 5,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 5,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 5,
-                        "col": 12,
-                        "value": null
-                    }
-                ],
-                [
-                    {
-                        "row": 6,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 6,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 6,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 6,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 6,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 6,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 6,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 6,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 6,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 6,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 6,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 6,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 6,
-                        "col": 12,
-                        "value": null
-                    }
-                ],
-                [
-                    {
-                        "row": 7,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 7,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 7,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 7,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 7,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 7,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 7,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 7,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 7,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 7,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 7,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 7,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 7,
-                        "col": 12,
-                        "value": null
-                    }
-                ],
-                [
-                    {
-                        "row": 8,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 8,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 8,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 8,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 8,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 8,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 8,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 8,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 8,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 8,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 8,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 8,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 8,
-                        "col": 12,
-                        "value": null
-                    }
-                ],
-                [
-                    {
-                        "row": 9,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 9,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 9,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 9,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 9,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 9,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 9,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 9,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 9,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 9,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 9,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 9,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 9,
-                        "col": 12,
-                        "value": null
-                    }
-                ],
-                [
-                    {
-                        "row": 10,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 10,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 10,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 10,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 10,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 10,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 10,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 10,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 10,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 10,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 10,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 10,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 10,
-                        "col": 12,
-                        "value": null
-                    }
-                ],
-                [
-                    {
-                        "row": 11,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 11,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 11,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 11,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 11,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 11,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 11,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 11,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 11,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 11,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 11,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 11,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 11,
-                        "col": 12,
-                        "value": null
-                    }
-                ],
-                [
-                    {
-                        "row": 12,
-                        "col": 0,
-                        "value": null
-                    },
-                    {
-                        "row": 12,
-                        "col": 1,
-                        "value": null
-                    },
-                    {
-                        "row": 12,
-                        "col": 2,
-                        "value": null
-                    },
-                    {
-                        "row": 12,
-                        "col": 3,
-                        "value": null
-                    },
-                    {
-                        "row": 12,
-                        "col": 4,
-                        "value": null
-                    },
-                    {
-                        "row": 12,
-                        "col": 5,
-                        "value": null
-                    },
-                    {
-                        "row": 12,
-                        "col": 6,
-                        "value": null
-                    },
-                    {
-                        "row": 12,
-                        "col": 7,
-                        "value": null
-                    },
-                    {
-                        "row": 12,
-                        "col": 8,
-                        "value": null
-                    },
-                    {
-                        "row": 12,
-                        "col": 9,
-                        "value": null
-                    },
-                    {
-                        "row": 12,
-                        "col": 10,
-                        "value": null
-                    },
-                    {
-                        "row": 12,
-                        "col": 11,
-                        "value": null
-                    },
-                    {
-                        "row": 12,
-                        "col": 12,
-                        "value": null
-                    }
-                ]
-            ]
-        }
-    ],
-    "clue_history": []
+    ]
 }
