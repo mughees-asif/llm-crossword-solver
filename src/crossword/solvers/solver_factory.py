@@ -70,6 +70,7 @@ class SolverFactory:
         model: Optional[str] = None,
         verbose: bool = False,
         puzzle_type: str = "auto",
+        max_rounds: int = 3,
     ) -> CrosswordSolver:
         """
         Create an appropriate solver based on puzzle characteristics.
@@ -80,6 +81,7 @@ class SolverFactory:
             model: The Azure deployment to use. Read from the environment if omitted.
             verbose: Whether to print verbose output.
             puzzle_type: "standard", "cryptic", or "auto" to detect it from the clues.
+            max_rounds: How many times to ask again about unsolved clues.
 
         Returns:
             An appropriate CrosswordSolver instance.
@@ -92,7 +94,9 @@ class SolverFactory:
 
         if verbose:
             logger.info(f"Using the {puzzle_type} solver")
-        return SOLVERS[puzzle_type](client=client, model=model)
+        return SOLVERS[puzzle_type](
+            client=client, model=model, max_rounds=max_rounds
+        )
 
     @staticmethod
     def _is_cryptic_puzzle(puzzle: CrosswordPuzzle) -> bool:

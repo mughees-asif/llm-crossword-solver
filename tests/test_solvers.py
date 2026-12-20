@@ -136,7 +136,7 @@ class TestCrosswordSolver:
     def test_one_unanswered_clue_leaves_the_rest_filled(self, simple_puzzle):
         client = FakeClient(lambda prompt: {"1": ["CAT"], "2": [], "3": ["TEAR"]})
 
-        solved_puzzle = CrosswordSolver(client=client).solve(simple_puzzle)
+        solved_puzzle = CrosswordSolver(client=client, max_rounds=0).solve(simple_puzzle)
 
         assert entries(solved_puzzle) == ["CAT", "C__", "TEAR"]
 

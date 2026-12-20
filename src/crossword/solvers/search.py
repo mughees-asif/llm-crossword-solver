@@ -52,6 +52,56 @@ def best_fill(
     return chosen
 
 
+def crossing_pattern(index: int, clues: List[Clue], chosen: Dict[int, str]) -> str:
+    """Return the letters that crossing answers give a clue, such as "C_T"."""
+    letters = {
+        cell: letter
+        for other, answer in chosen.items()
+        if other != index
+        for cell, letter in zip(clues[other].cells(), answer)
+    }
+    return "".join(letters.get(cell, "_") for cell in clues[index].cells())
+
+
+def clues_in_doubt(
+    clues: List[Clue],
+    candidates: Dict[int, List[Candidate]],
+    chosen: Dict[int, str],
+) -> List[int]:
+    """
+    Return the clues worth asking about again.
+
+    These are the clues without a chosen answer, and the clues whose chosen answer
+    clashes with the model's first choice for one of those.
+    """
+    unsolved = [index for index in range(len(clues)) if index not in chosen]
+    rejected = [
+        (index, max(candidates[index], key=lambda c: c.confidence).answer)
+        for index in unsolved
+        if candidates[index]
+    ]
+    clashes = _find_clashes(clues, rejected + list(chosen.items()))
+    contested = {
+        other
+        for choice in rejected
+        for other, _ in clashes[choice]
+        if other in chosen
+    }
+    return sorted(contested.union(unsolved))
+
+
+def merge_candidates(
+    old: List[Candidate], new: List[Candidate]
+) -> List[Candidate]:
+    """Combine candidates, keeping the higher confidence for repeated answers."""
+    merged: Dict[str, Candidate] = {}
+    for candidate in old + new:
+        known = merged.get(candidate.answer)
+        if known is None or candidate.confidence > known.confidence:
+            merged[candidate.answer] = candidate
+    return list(merged.values())
+
+
 def _find_clashes(clues: List[Clue], choices: List[Choice]) -> Dict[Choice, Set[Choice]]:
     """Map each choice to those that need a different letter in a shared cell."""
     by_cell: Dict[Tuple[int, int], List[Tuple[Choice, str]]] = {}
