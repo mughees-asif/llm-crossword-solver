@@ -46,7 +46,7 @@ def load_puzzle(file_path: str):
                             for i in range(across["len"]))
             try:
                 puzzle.add_clue(Clue(
-                    number=len(puzzle.clues) + 1,
+                    number=across["num"],
                     text=across["clue"],
                     direction=Direction.ACROSS,
                     length=across["len"],
@@ -65,7 +65,7 @@ def load_puzzle(file_path: str):
                             for i in range(down["len"]))
             try:
                 puzzle.add_clue(Clue(
-                    number=len(puzzle.clues) + 1,
+                    number=down["num"],
                     text=down["clue"],
                     direction=Direction.DOWN,
                     length=down["len"],
