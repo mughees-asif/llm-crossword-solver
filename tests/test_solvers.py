@@ -1,5 +1,4 @@
 import pytest
-from unittest.mock import Mock
 
 from src.crossword.crossword import CrosswordPuzzle
 from src.utils.types import Clue, Direction
@@ -26,15 +25,8 @@ def no_deployment_setting(monkeypatch):
 
 @pytest.fixture
 def mock_client():
-    """Create a mock OpenAI client for testing."""
-    mock = Mock()
-    # Mock the response for chat completions
-    mock_response = Mock()
-    mock_response.choices = [Mock()]
-    mock_response.choices[0].message = Mock()
-    mock_response.choices[0].message.content = '{"1": ["CAT"], "2": ["COW"], "3": ["TEAR"]}'
-    mock.chat.completions.create.return_value = mock_response
-    return mock
+    """Create a client that solves simple_puzzle."""
+    return FakeClient(lambda prompt: {"1": ["CAT"], "2": ["COW"], "3": ["TEAR"]})
 
 
 @pytest.fixture

@@ -71,6 +71,7 @@ class SolverFactory:
         verbose: bool = False,
         puzzle_type: str = "auto",
         max_rounds: int = 3,
+        cache_dir: Optional[str] = None,
     ) -> CrosswordSolver:
         """
         Create an appropriate solver based on puzzle characteristics.
@@ -82,6 +83,7 @@ class SolverFactory:
             verbose: Whether to print verbose output.
             puzzle_type: "standard", "cryptic", or "auto" to detect it from the clues.
             max_rounds: How many times to ask again about unsolved clues.
+            cache_dir: Folder for saving and reusing the model's replies. Off if omitted.
 
         Returns:
             An appropriate CrosswordSolver instance.
@@ -95,7 +97,7 @@ class SolverFactory:
         if verbose:
             logger.info(f"Using the {puzzle_type} solver")
         return SOLVERS[puzzle_type](
-            client=client, model=model, max_rounds=max_rounds
+            client=client, model=model, max_rounds=max_rounds, cache_dir=cache_dir
         )
 
     @staticmethod

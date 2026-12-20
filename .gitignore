@@ -8,3 +8,6 @@ venv/
 
 # Local settings and secrets
 .env
+
+# Saved model replies
+.cache/

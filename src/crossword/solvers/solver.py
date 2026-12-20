@@ -39,6 +39,7 @@ class CrosswordSolver:
         max_retries: int = 3,
         retry_delay: float = 1.0,
         max_rounds: int = 3,
+        cache_dir: Optional[str] = None,
     ):
         """
         Initialize the CrosswordSolver.
@@ -50,11 +51,16 @@ class CrosswordSolver:
             retry_delay: Seconds to wait before the first retry. Doubles each time.
             max_rounds: How many times to ask again about unsolved clues, using the
                 letters from crossing answers. 0 asks about each clue only once.
+            cache_dir: Folder for saving and reusing the model's replies. Off if omitted.
         """
         self.client = client or create_client()
         self.model = model or default_model()
-        self.llm = JsonLLM(self.client, self.model, max_retries, retry_delay)
+        self.llm = JsonLLM(
+            self.client, self.model, max_retries, retry_delay, cache_dir
+        )
         self.max_rounds = max_rounds
+        # Every answer the model suggested in the last solve, keyed by clue index
+        self.candidates: Dict[int, List[Candidate]] = {}
 
     def parse_length_pattern(self, clue_text: str) -> Optional[List[int]]:
         """
@@ -112,6 +118,7 @@ class CrosswordSolver:
                 )
                 logger.info(f"Clue {index + 1}: '{clue.text}' - {found or 'no answer'}")
 
+        self.candidates = candidates
         chosen = self._refine(clues, candidates, difficulty, verbose)
         for index, answer in chosen.items():
             puzzle.set_clue_chars(puzzle.clues[index], list(answer))

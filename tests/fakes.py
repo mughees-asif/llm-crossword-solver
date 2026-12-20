@@ -11,8 +11,9 @@ class FakeClient:
     The reply can be a string, something to encode as JSON, or an exception to raise.
     """
 
-    def __init__(self, reply):
+    def __init__(self, reply, tokens=(0, 0)):
         self.reply = reply
+        self.tokens = tokens  # Prompt and completion tokens for each call
         self.calls = []
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
@@ -22,8 +23,12 @@ class FakeClient:
         if isinstance(reply, Exception):
             raise reply
         content = reply if isinstance(reply, str) else json.dumps(reply)
+        prompt_tokens, completion_tokens = self.tokens
         return SimpleNamespace(
-            choices=[SimpleNamespace(message=SimpleNamespace(content=content))]
+            choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+            usage=SimpleNamespace(
+                prompt_tokens=prompt_tokens, completion_tokens=completion_tokens
+            ),
         )
 
 
