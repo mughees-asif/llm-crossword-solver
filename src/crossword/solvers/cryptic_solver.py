@@ -2,42 +2,105 @@
 Specialized solver for cryptic crossword clues.
 """
 
+from typing import NamedTuple
+
 from .solver import CrosswordSolver
+
+
+class Example(NamedTuple):
+    """A solved clue that shows the model one type of wordplay."""
+
+    technique: str
+    clue: str
+    answer: str
+    explanation: str
+
+
+EXAMPLES = [
+    Example(
+        "Double definition: two meanings of the same word",
+        "Quick to go without food (4)",
+        "FAST",
+        "'Quick' and 'to go without food' both mean FAST",
+    ),
+    Example(
+        "Anagram: rearranged letters, signalled by words like 'broken' or 'possibly'",
+        "Listen, possibly, without a sound (6)",
+        "SILENT",
+        "anagram of LISTEN; definition 'without a sound'",
+    ),
+    Example(
+        "Hidden word: signalled by words like 'some', 'in' or 'part of'",
+        "Instrument found in old rum barrel (4)",
+        "DRUM",
+        "hidden in 'olD RUM'; definition 'instrument'",
+    ),
+    Example(
+        "Charade: short words joined together",
+        "Vehicle and favourite floor covering (6)",
+        "CARPET",
+        "CAR (vehicle) + PET (favourite); definition 'floor covering'",
+    ),
+    Example(
+        "Container: one part inside another, signalled by 'keeping' or 'around'",
+        "Beer keeping a decorator's supply (5)",
+        "PAINT",
+        "PINT (beer) around A; definition 'decorator's supply'",
+    ),
+    Example(
+        "Reversal: signalled by words like 'back' or 'returned'",
+        "Halt when cooking vessels are returned (4)",
+        "STOP",
+        "POTS (cooking vessels) reversed; definition 'halt'",
+    ),
+    Example(
+        "Initial letters: signalled by words like 'heads of' or 'initially'",
+        "Heads of some Thai organisations really make wild weather (5)",
+        "STORM",
+        "first letters of Some Thai Organisations Really Make; "
+        "definition 'wild weather'",
+    ),
+    Example(
+        "Homophone: signalled by words like 'we hear' or 'they say'",
+        "Fruit for a couple, we hear (4)",
+        "PEAR",
+        "sounds like PAIR (a couple); definition 'fruit'",
+    ),
+    Example(
+        "Deletion: removed letters, signalled by words like 'headless' or 'endless'",
+        "Listening organ of headless bear (3)",
+        "EAR",
+        "BEAR without its first letter; definition 'listening organ'",
+    ),
+]
 
 
 class CrypticSolver(CrosswordSolver):
     """A solver whose prompts explain how cryptic clues work."""
 
     def _system_prompt(self, difficulty: str) -> str:
-        # Cryptic clues need the cryptic prompt whatever the detected difficulty
-        return """
-        You are an expert cryptic crossword solver with decades of experience. Cryptic clues contain wordplay and often have misleading surface readings.
-        
-        Common types of cryptic clues include:
-        1. Double definition: Two different meanings lead to the same word.
-            Example: "Fast food (4)" - DIET (fast = abstain from food, food = diet)
-        
-        2. Anagrams: Words are rearranged, indicated by words like "broken", "confused", "disordered", "arranged", "sorted", etc.
-            Example: "Scared rascal dances (9)" - SCATTERS (anagram of "scared rascal")
-        
-        3. Hidden words: The answer is hidden directly in the clue, indicated by words like "in", "within", "part of", "hiding in".
-            Example: "Caught in sea, treasure (4)" - EASE (hidden in "sea treasure")
-        
-        4. Charades: The answer is formed by joining smaller words together.
-            Example: "Fruit cake (5)" - FRUITCAKE (fruit + cake)
-        
-        5. Container: One word inside another, indicated by "in", "within", "around", "holding", "containing".
-            Example: "Church officer keeping Eliot's cat (6)" - VESTRY (contains "EST" from "Eliot's" within "VRY" (very without the 'e'))
-        
-        6. Reversal: Words spelled backward, indicated by "back", "returning", "reversed", etc.
-            Example: "Send back Oriental drink (3)" - TEA (AET reversed)
-        
-        7. Initial/final letters: Taking first or last letters, indicated by "initially", "finally", "heads", "tails", etc.
-            Example: "Leaders of major accounting firms enjoy riches (5)" - MAFER (first letters)
-        
-        8. Homophone: Words that sound alike, indicated by "sounds like", "they say", "heard", etc.
-            Example: "We hear it's a judicial unit (5)" - COURT (sounds like "caught")
-        
-        Carefully analyze each clue to identify the wordplay techniques being used. Separate the definition part from the wordplay part.
-        For each clue, provide your best answer along with a detailed explanation of how you solved it.
-        """
+        # Cryptic clues need the same prompt whatever the grid size
+        examples = "\n".join(
+            f"- {e.technique}.\n  Example: {e.clue} -> {e.answer} ({e.explanation})"
+            for e in EXAMPLES
+        )
+        return (
+            "You are an expert cryptic crossword solver with decades of experience.\n"
+            "A cryptic clue has two parts: a definition of the answer, at the start or "
+            "end of the clue, and wordplay that leads to the same answer. The surface "
+            "reading is usually misleading. A clue can combine several of these "
+            f"techniques:\n{examples}\n"
+            "Split each clue into its definition and wordplay, and check that both "
+            "lead to your answer."
+        )
+
+    def _reply_instructions(self) -> str:
+        return (
+            "For each clue, first work out the definition and the wordplay. Then give "
+            "the best answer and up to 3 alternatives, each with a confidence from 0 "
+            "to 1: how likely it is to be correct. Write multi-word answers without "
+            "spaces (e.g., 'OEDIPUSREX' not 'OEDIPUS REX'). Format your response as a "
+            "JSON object with clue numbers as keys, like this:\n"
+            '{"1": {"definition": "without a sound", "wordplay": "anagram of LISTEN", '
+            '"candidates": [{"answer": "SILENT", "confidence": 0.95}]}}'
+        )

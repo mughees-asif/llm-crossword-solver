@@ -3,14 +3,59 @@ Factory module to create appropriate crossword solvers based on puzzle character
 """
 
 import logging
-from openai import AzureOpenAI
+import re
 from typing import Optional
 
+from openai import AzureOpenAI
+
 from ..crossword import CrosswordPuzzle
-from .solver import CrosswordSolver
 from .cryptic_solver import CrypticSolver
+from .solver import CrosswordSolver
 
 logger = logging.getLogger(__name__)
+
+SOLVERS = {"standard": CrosswordSolver, "cryptic": CrypticSolver}
+
+# Words that often signal wordplay
+CRYPTIC_INDICATORS = [
+    # Anagrams
+    "arranged",
+    "mixed",
+    "confused",
+    "disturbed",
+    "muddled",
+    "chaotic",
+    "broken",
+    "damaged",
+    # Hidden answers
+    "within",
+    "hidden in",
+    "concealed in",
+    "part of",
+    "held by",
+    # Homophones
+    "sounds like",
+    "we hear",
+    "they say",
+    "audibly",
+    # Reversals
+    "back",
+    "return",
+    "reversed",
+    "backwards",
+    # First and last letters
+    "heads",
+    "initially",
+    "first",
+    "finally",
+    "ultimately",
+]
+INDICATOR_PATTERN = re.compile(rf"\b({'|'.join(CRYPTIC_INDICATORS)})\b", re.IGNORECASE)
+LENGTH_PATTERN = re.compile(r"\s*\([\d,\s-]+\)$")
+
+# Cryptic clues are short sentences, while standard clues are brief definitions
+MIN_CRYPTIC_WORDS = 6
+MIN_INDICATOR_SHARE = 0.25
 
 
 class SolverFactory:
@@ -24,6 +69,7 @@ class SolverFactory:
         client: Optional[AzureOpenAI] = None,
         model: Optional[str] = None,
         verbose: bool = False,
+        puzzle_type: str = "auto",
     ) -> CrosswordSolver:
         """
         Create an appropriate solver based on puzzle characteristics.
@@ -33,26 +79,27 @@ class SolverFactory:
             client: The OpenAI client to use. Created from the environment if omitted.
             model: The Azure deployment to use. Read from the environment if omitted.
             verbose: Whether to print verbose output.
+            puzzle_type: "standard", "cryptic", or "auto" to detect it from the clues.
 
         Returns:
             An appropriate CrosswordSolver instance.
         """
-        # Check for cryptic puzzle based on clue text patterns
-        is_cryptic = SolverFactory._is_cryptic_puzzle(puzzle)
+        if puzzle_type == "auto":
+            is_cryptic = SolverFactory._is_cryptic_puzzle(puzzle)
+            puzzle_type = "cryptic" if is_cryptic else "standard"
+        if puzzle_type not in SOLVERS:
+            raise ValueError(f"Unknown puzzle type: {puzzle_type}")
 
-        if is_cryptic:
-            if verbose:
-                logger.info("Creating CrypticSolver for cryptic puzzle")
-            return CrypticSolver(client=client, model=model)
-        else:
-            if verbose:
-                logger.info("Creating standard CrosswordSolver")
-            return CrosswordSolver(client=client, model=model)
+        if verbose:
+            logger.info(f"Using the {puzzle_type} solver")
+        return SOLVERS[puzzle_type](client=client, model=model)
 
     @staticmethod
     def _is_cryptic_puzzle(puzzle: CrosswordPuzzle) -> bool:
         """
-        Determine if a puzzle is cryptic based on clue text patterns.
+        Determine if a puzzle is cryptic from its clue lengths and wording.
+
+        This is a rule of thumb. Set the puzzle type when it guesses wrong.
 
         Args:
             puzzle: The crossword puzzle to analyze.
@@ -60,85 +107,13 @@ class SolverFactory:
         Returns:
             True if the puzzle appears to be cryptic, False otherwise.
         """
-        # Check clue patterns that are common in cryptic puzzles
-        cryptic_word_indicators = [
-            # Words that often indicate anagrams
-            " arranged",
-            " mixed",
-            " confused",
-            " disturbed",
-            " muddled",
-            " chaotic",
-            " broken",
-            " damaged",
-            # Words that often indicate hidden answers
-            " within",
-            " hidden in",
-            " concealed in",
-            " part of",
-            " held by",
-            # Words that often indicate homophones
-            " sounds like",
-            " we hear",
-            " they say",
-            " audibly",
-            # Words that often indicate reversals
-            " back",
-            " return",
-            " reversed",
-            " backwards",
-            # Words that often indicate initial/final letters
-            " heads",
-            " initially",
-            " first",
-            " finally",
-            " ultimately",
-        ]
-
-        # Common words that are NOT by themselves indicators of cryptic clues
-        standard_clue_terms = [
-            "(",
-            ")",  # Parentheses used for length indication are common in standard puzzles
-            " in ",
-            " and ",
-            " with ",
-            " some ",
-            " before ",
-            " after ",
-            " inside",  # These are common in regular clues too
-        ]
-
-        # Count the number of clues with cryptic indicators
-        cryptic_count = 0
-        total_clues = len(puzzle.clues)
-
-        if total_clues == 0:
+        texts = [LENGTH_PATTERN.sub("", clue.text.strip()) for clue in puzzle.clues]
+        if not texts:
             return False
 
-        for clue in puzzle.clues:
-            clue_text = clue.text.lower()
-
-            # Check for strong cryptic indicators
-            if any(indicator in clue_text for indicator in cryptic_word_indicators):
-                cryptic_count += 1
-                continue
-
-            # For weaker indicators (like parentheses), use a more complex check
-            # In cryptic crosswords, parentheses often contain length AND wordplay hints
-            if "(" in clue_text and ")" in clue_text:
-                # Check if there's something before the parentheses that looks like wordplay
-                before_paren = clue_text.split("(")[0].strip()
-
-                # If the clue contains multiple words or specific cryptic patterns,
-                # it's more likely to be cryptic
-                word_count = len(before_paren.split())
-                contains_cryptic_patterns = any(
-                    term in before_paren
-                    for term in ["?", "!", "perhaps", "maybe", "say"]
-                )
-
-                if word_count >= 3 or contains_cryptic_patterns:
-                    cryptic_count += 1
-
-        # If more than 25% of clues have cryptic indicators, consider it cryptic
-        return cryptic_count / total_clues >= 0.25
+        average_words = sum(len(text.split()) for text in texts) / len(texts)
+        with_indicator = sum(bool(INDICATOR_PATTERN.search(text)) for text in texts)
+        return (
+            average_words >= MIN_CRYPTIC_WORDS
+            or with_indicator / len(texts) >= MIN_INDICATOR_SHARE
+        )

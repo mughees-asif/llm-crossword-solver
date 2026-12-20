@@ -118,27 +118,18 @@ class CrosswordSolver:
 
     def _determine_difficulty(self, puzzle: CrosswordPuzzle) -> str:
         """
-        Determine the difficulty of the puzzle based on size and clue types.
+        Determine the difficulty of the puzzle based on its size.
 
         Args:
             puzzle: The crossword puzzle.
 
         Returns:
-            String indicating difficulty: 'easy', 'medium', 'hard', or 'cryptic'
+            String indicating difficulty: 'easy', 'medium' or 'hard'
         """
-        # Check for cryptic clues by looking for certain patterns in the clues
-        cryptic_indicators = ["(", ")", "?"]
-        has_cryptic_clues = any(
-            any(ind in clue.text for ind in cryptic_indicators) for clue in puzzle.clues
-        )
-
-        # Base difficulty on grid size and presence of cryptic clues
         if puzzle.width <= 5 and puzzle.height <= 5:
             return "easy"
         elif puzzle.width <= 8 and puzzle.height <= 8:
             return "medium"
-        elif has_cryptic_clues:
-            return "cryptic"
         else:
             return "hard"
 
@@ -193,26 +184,16 @@ class CrosswordSolver:
 
     def _system_prompt(self, difficulty: str) -> str:
         """Return the system prompt for the given difficulty."""
-        if difficulty == "cryptic":
-            return """
-            You are an expert crossword solver specializing in cryptic clues. Cryptic clues often contain wordplay and misleading definitions.
-            For each clue, provide the most likely answer and explain your reasoning.
-            Here are some common types of cryptic clues:
-            1. Double definition: Two different meanings lead to the same word.
-            2. Anagrams: Indicated by words like "broken", "confused", "disordered".
-            3. Hidden words: The answer is hidden within the clue, indicated by words like "in", "within", "part of".
-            4. Charades: The answer is broken into parts, each clued separately.
-            5. Container: One word is placed inside another, indicated by "in", "within", "around".
-            """
         if difficulty == "hard":
-            return """
-            You are an expert crossword solver with extensive knowledge of vocabulary, trivia, and wordplay.
-            For each clue, provide the most likely answer and explain your reasoning briefly.
-            """
-        return """
-            You are helping to solve a crossword puzzle.
-            For each clue, provide the most likely answer that fits the length requirement.
-            """
+            return (
+                "You are an expert crossword solver with extensive knowledge of "
+                "vocabulary, trivia, and wordplay. For each clue, provide the most "
+                "likely answer that fits the length requirement."
+            )
+        return (
+            "You are helping to solve a crossword puzzle. For each clue, provide the "
+            "most likely answer that fits the length requirement."
+        )
 
     def _user_prompt(self, clues: List[Clue]) -> str:
         """Return the user prompt: the clues, then the required reply format."""

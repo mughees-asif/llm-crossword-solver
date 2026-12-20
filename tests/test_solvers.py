@@ -4,8 +4,9 @@ from unittest.mock import Mock
 from src.crossword.crossword import CrosswordPuzzle
 from src.utils.types import Clue, Direction
 from src.crossword.solvers.solver import CrosswordSolver
-from src.crossword.solvers.cryptic_solver import CrypticSolver
+from src.crossword.solvers.cryptic_solver import EXAMPLES, CrypticSolver
 from src.crossword.solvers.solver_factory import SolverFactory
+from src.utils.utils import load_puzzle
 from tests.fakes import FakeClient
 
 
@@ -170,6 +171,32 @@ class TestCrypticSolver:
         assert solver.client == mock_client
         assert solver.model == "gpt-4o"  # Default model
 
+    @pytest.mark.parametrize("example", EXAMPLES, ids=lambda e: e.answer)
+    def test_prompt_examples_fit_their_stated_length(self, mock_client, example):
+        solver = CrypticSolver(client=mock_client)
+
+        assert solver.parse_length_pattern(example.clue) == [len(example.answer)]
+
+    def test_reads_answers_given_with_their_explanation(self, cryptic_puzzle):
+        reply = {
+            "1": {
+                "definition": "Feline friend",
+                "wordplay": "Made up for this test",
+                "candidates": [{"answer": "CAT", "confidence": 0.9}],
+            }
+        }
+        solver = CrypticSolver(client=FakeClient(lambda prompt: reply))
+
+        assert entries(solver.solve(cryptic_puzzle))[0] == "CAT"
+
+    def test_prompt_asks_for_the_wordplay_before_the_answer(self, cryptic_puzzle):
+        client = FakeClient(lambda prompt: {})
+        CrypticSolver(client=client).solve(cryptic_puzzle)
+
+        prompt = client.calls[0]["messages"][-1]["content"]
+
+        assert 0 < prompt.index('"wordplay"') < prompt.index('"candidates"')
+
 
 class TestSolverFactory:
     def test_create_solver_standard(self, simple_puzzle, mock_client):
@@ -229,3 +256,50 @@ class TestSolverFactory:
         ]
         standard_puzzle = CrosswordPuzzle(width=5, height=5, clues=standard_clues)
         assert SolverFactory._is_cryptic_puzzle(standard_puzzle) is False
+
+    @pytest.mark.parametrize(
+        "name, solver_class",
+        [
+            ("easy", CrosswordSolver),
+            ("medium", CrosswordSolver),
+            ("hard", CrosswordSolver),
+            ("cryptic", CrypticSolver),
+        ],
+    )
+    def test_detects_the_type_of_each_sample_puzzle(
+        self, mock_client, name, solver_class
+    ):
+        puzzle = load_puzzle(f"data/{name}.json")
+
+        solver = SolverFactory.create_solver(puzzle, client=mock_client)
+
+        assert type(solver) is solver_class
+
+    def test_indicators_only_match_whole_words(self):
+        """'background' and 'firstly' aren't the indicators 'back' and 'first'."""
+        clues = [
+            Clue(number=1, text=text, direction=Direction.ACROSS, length=5, row=row, col=0)
+            for row, text in enumerate(["Photo background", "Say firstly"])
+        ]
+        puzzle = CrosswordPuzzle(width=5, height=5, clues=clues)
+
+        assert SolverFactory._is_cryptic_puzzle(puzzle) is False
+
+    @pytest.mark.parametrize(
+        "puzzle_type, solver_class",
+        [("standard", CrosswordSolver), ("cryptic", CrypticSolver)],
+    )
+    def test_puzzle_type_can_be_set(self, mock_client, puzzle_type, solver_class):
+        puzzle = load_puzzle("data/hard.json")
+
+        solver = SolverFactory.create_solver(
+            puzzle, client=mock_client, puzzle_type=puzzle_type
+        )
+
+        assert type(solver) is solver_class
+
+    def test_unknown_puzzle_type_is_rejected(self, simple_puzzle, mock_client):
+        with pytest.raises(ValueError):
+            SolverFactory.create_solver(
+                simple_puzzle, client=mock_client, puzzle_type="sudoku"
+            )

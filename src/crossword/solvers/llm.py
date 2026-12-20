@@ -62,6 +62,7 @@ def parse_candidates(
     """
     Read candidates from a reply like {"1": [{"answer": "CAT", "confidence": 0.9}]}.
 
+    The list can also be under a "candidates" key, next to the model's explanation.
     Plain answers, such as {"1": ["CAT", "PET"]}, are accepted too.
 
     Args:
@@ -74,6 +75,8 @@ def parse_candidates(
     candidates = {}
     for index, clue in enumerate(clues):
         entries = reply.get(str(index + 1), [])
+        if isinstance(entries, dict) and "candidates" in entries:
+            entries = entries["candidates"]
         if not isinstance(entries, list):
             entries = [entries]
 
