@@ -5,30 +5,42 @@ Main script to solve crossword puzzles using LLM.
 import argparse
 import logging
 import time
+from dataclasses import dataclass
+from typing import Optional
+
 from dotenv import load_dotenv
 
-from src.utils.utils import load_puzzle
+from src.crossword.crossword import CrosswordPuzzle
+from src.crossword.solvers.llm import Usage
 from src.crossword.solvers.solver_factory import SolverFactory
+from src.evaluation import Score, score_puzzle
+from src.utils.utils import load_puzzle
 
 # Load environment variables from .env file
 load_dotenv()
 
+CACHE_DIR = ".cache/llm"
 
-def solve_puzzle(puzzle_file, verbose=False, model=None, puzzle_type="auto", max_rounds=3):
+
+@dataclass
+class SolveResult:
+    """A solved puzzle and how the run went."""
+
+    puzzle: CrosswordPuzzle
+    seconds: float
+    usage: Usage
+    score: Optional[Score]  # None if the puzzle has no answers to check against
+
+
+def solve_puzzle(puzzle_file, verbose=False, **solver_options) -> SolveResult:
     """
     Solve a crossword puzzle.
 
     Args:
         puzzle_file: Path to the puzzle file.
         verbose: Whether to print verbose output.
-        model: The Azure deployment to use. Read from the environment if omitted.
-        puzzle_type: "standard", "cryptic", or "auto" to detect it from the clues.
-        max_rounds: How many times to ask again about unsolved clues.
-
-    Returns:
-        The solved puzzle and the time taken.
+        solver_options: Options for SolverFactory.create_solver, such as the model.
     """
-    # Load the puzzle
     start_time = time.time()
     puzzle = load_puzzle(puzzle_file)
 
@@ -36,39 +48,21 @@ def solve_puzzle(puzzle_file, verbose=False, model=None, puzzle_type="auto", max
         print(f"Loaded puzzle with {len(puzzle.clues)} clues")
         print(f"Grid size: {puzzle.width}x{puzzle.height}")
 
-    # Use the factory to create an appropriate solver
-    solver = SolverFactory.create_solver(
+    solver = SolverFactory.create_solver(puzzle, verbose=verbose, **solver_options)
+    solver.solve(puzzle, verbose=verbose)
+
+    return SolveResult(
         puzzle=puzzle,
-        model=model,
-        verbose=verbose,
-        puzzle_type=puzzle_type,
-        max_rounds=max_rounds,
+        seconds=time.time() - start_time,
+        usage=solver.llm.usage,
+        score=score_puzzle(puzzle, solver.candidates),
     )
 
-    # Solve the puzzle
-    solved_puzzle = solver.solve(puzzle, verbose=verbose)
 
-    end_time = time.time()
-    solve_time = end_time - start_time
-
-    return solved_puzzle, solve_time
-
-
-def main():
-    """Main function."""
-    parser = argparse.ArgumentParser(
-        description="Solve a crossword puzzle using LLM."
-    )
-    parser.add_argument(
-        "--puzzle", 
-        type=str, 
-        default="data/easy.json", 
-        help="Path to the puzzle file",
-    )
+def add_solver_options(parser):
+    """Add the options shared by main.py and run_all_puzzles.py."""
     parser.add_argument(
         "--model",
-        type=str,
-        default=None,
         help="Azure OpenAI deployment to use (default: AZURE_OPENAI_DEPLOYMENT or gpt-4o)",
     )
     parser.add_argument(
@@ -84,33 +78,53 @@ def main():
         help="Times to ask again about unsolved clues, using crossing letters (default: 3)",
     )
     parser.add_argument(
+        "--cache",
+        action="store_true",
+        help=f"Save model replies in {CACHE_DIR} and reuse them for repeated questions",
+    )
+    parser.add_argument(
         "--verbose",
         action="store_true",
         help="Print verbose output",
     )
 
-    args = parser.parse_args()
 
+def read_solver_options(args):
+    """Set up logging and return the options to pass to solve_puzzle."""
     logging.basicConfig(
         level=logging.INFO if args.verbose else logging.WARNING,
         format="%(asctime)s - %(levelname)s - %(message)s",
     )
+    return {
+        "verbose": args.verbose,
+        "model": args.model,
+        "puzzle_type": args.type,
+        "max_rounds": args.rounds,
+        "cache_dir": CACHE_DIR if args.cache else None,
+    }
+
+
+def main(argv=None):
+    """Main function."""
+    parser = argparse.ArgumentParser(description="Solve a crossword puzzle using LLM.")
+    parser.add_argument(
+        "--puzzle",
+        default="data/easy.json",
+        help="Path to the puzzle file (default: data/easy.json)",
+    )
+    add_solver_options(parser)
+    args = parser.parse_args(argv)
 
     print(f"Solving puzzle: {args.puzzle}")
-    solved_puzzle, solve_time = solve_puzzle(
-        puzzle_file=args.puzzle,
-        verbose=args.verbose,
-        model=args.model,
-        puzzle_type=args.type,
-        max_rounds=args.rounds,
-    )
+    result = solve_puzzle(args.puzzle, **read_solver_options(args))
 
     print("\n--- Solved Puzzle ---")
-    print(solved_puzzle)
-    print(f"\nTime taken: {solve_time:.2f} seconds")
-    print(
-        f"Is complete: {solved_puzzle.validate_all()}"
-    )
+    print(result.puzzle)
+    print(f"\nTime taken: {result.seconds:.2f} seconds")
+    print(f"Model calls: {result.usage.calls} ({result.usage.tokens} tokens)")
+    if result.score:
+        print(f"Letters right: {result.score.letter_accuracy:.0%}")
+        print(f"Clues right: {result.score.clue_accuracy:.0%}")
 
 
 if __name__ == "__main__":

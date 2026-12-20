@@ -139,3 +139,41 @@ def test_default_model_comes_from_the_environment(monkeypatch):
 
     monkeypatch.delenv("AZURE_OPENAI_DEPLOYMENT")
     assert default_model() == "gpt-4o"
+
+
+def test_counts_calls_and_tokens_including_failed_attempts():
+    client = FakeClient(replies("not json", {"1": ["CAT"]}), tokens=(7, 3))
+    llm = make_llm(client)
+
+    llm.ask("system", "user")
+
+    assert (llm.usage.calls, llm.usage.tokens) == (2, 20)
+
+
+def test_cached_replies_do_not_call_the_model_again(tmp_path):
+    client = FakeClient(lambda prompt: {"1": [prompt]})
+
+    def ask(user_prompt, model="test-model"):
+        llm = JsonLLM(client, model=model, cache_dir=tmp_path / "cache")
+        return llm.ask("system", user_prompt)
+
+    assert ask("first") == ask("first") == {"1": ["first"]}
+    assert len(client.calls) == 1
+
+    # A different prompt or model is a different question
+    assert ask("second") == {"1": ["second"]}
+    ask("first", model="other-model")
+    assert len(client.calls) == 3
+
+
+def test_unusable_replies_are_not_cached(tmp_path):
+    client = FakeClient(replies("not json", {"1": ["CAT"]}))
+
+    def ask():
+        return JsonLLM(client, "test-model", max_retries=1, cache_dir=tmp_path).ask(
+            "system", "user"
+        )
+
+    with pytest.raises(LLMError):
+        ask()
+    assert ask() == {"1": ["CAT"]}
