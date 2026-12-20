@@ -2,7 +2,6 @@
 Factory module to create appropriate crossword solvers based on puzzle characteristics.
 """
 
-import os
 import logging
 from openai import AzureOpenAI
 from typing import Optional
@@ -10,6 +9,8 @@ from typing import Optional
 from ..crossword import CrosswordPuzzle
 from .solver import CrosswordSolver
 from .cryptic_solver import CrypticSolver
+
+logger = logging.getLogger(__name__)
 
 
 class SolverFactory:
@@ -21,7 +22,7 @@ class SolverFactory:
     def create_solver(
         puzzle: CrosswordPuzzle,
         client: Optional[AzureOpenAI] = None,
-        model: str = "gpt-4o",
+        model: Optional[str] = None,
         verbose: bool = False,
     ) -> CrosswordSolver:
         """
@@ -29,31 +30,23 @@ class SolverFactory:
 
         Args:
             puzzle: The crossword puzzle to solve.
-            client: Optional OpenAI client to use.
-            model: The model to use for solving.
+            client: The OpenAI client to use. Created from the environment if omitted.
+            model: The Azure deployment to use. Read from the environment if omitted.
             verbose: Whether to print verbose output.
 
         Returns:
             An appropriate CrosswordSolver instance.
         """
-        # If client is not provided, create one
-        if client is None:
-            client = AzureOpenAI(
-                api_version=os.getenv("OPENAI_API_VERSION"),
-                azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
-                api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-            )
-
         # Check for cryptic puzzle based on clue text patterns
         is_cryptic = SolverFactory._is_cryptic_puzzle(puzzle)
 
         if is_cryptic:
             if verbose:
-                logging.info("Creating CrypticSolver for cryptic puzzle")
+                logger.info("Creating CrypticSolver for cryptic puzzle")
             return CrypticSolver(client=client, model=model)
         else:
             if verbose:
-                logging.info("Creating standard CrosswordSolver")
+                logger.info("Creating standard CrosswordSolver")
             return CrosswordSolver(client=client, model=model)
 
     @staticmethod

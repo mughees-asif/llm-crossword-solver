@@ -2,20 +2,21 @@
 Crossword Solver module that uses LLMs to solve crossword puzzles.
 """
 
-import os
-from openai import AzureOpenAI
-from typing import List, Dict, Optional
 import logging
-import time
 import re
+from concurrent.futures import ThreadPoolExecutor
+from typing import Dict, List, Optional
+
+from openai import AzureOpenAI
 
 from ..crossword import CrosswordPuzzle
 from ...utils.types import Clue
+from .llm import JsonLLM, LLMError, create_client, default_model, parse_candidates
 
-# Set up logging
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
-)
+logger = logging.getLogger(__name__)
+
+BATCH_SIZE = 5  # Clues per API call
+MAX_PARALLEL_CALLS = 4
 
 
 class CrosswordSolver:
@@ -25,8 +26,8 @@ class CrosswordSolver:
 
     def __init__(
         self,
-        client: AzureOpenAI = None,
-        model: str = "gpt-4o",
+        client: Optional[AzureOpenAI] = None,
+        model: Optional[str] = None,
         max_retries: int = 3,
         retry_delay: float = 1.0,
     ):
@@ -34,23 +35,14 @@ class CrosswordSolver:
         Initialize the CrosswordSolver.
 
         Args:
-            client: The OpenAI client to use.
-            model: The model to use for solving.
+            client: The OpenAI client to use. Created from the environment if omitted.
+            model: The Azure deployment to use. Read from the environment if omitted.
             max_retries: Maximum number of retries for API calls.
-            retry_delay: Delay between retries in seconds.
+            retry_delay: Seconds to wait before the first retry. Doubles each time.
         """
-        if client is None:
-            self.client = AzureOpenAI(
-                api_version=os.getenv("OPENAI_API_VERSION"),
-                azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
-                api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-            )
-        else:
-            self.client = client
-
-        self.model = model
-        self.max_retries = max_retries
-        self.retry_delay = retry_delay
+        self.client = client or create_client()
+        self.model = model or default_model()
+        self.llm = JsonLLM(self.client, self.model, max_retries, retry_delay)
 
     def parse_length_pattern(self, clue_text: str) -> Optional[List[int]]:
         """
@@ -59,7 +51,7 @@ class CrosswordSolver:
         Examples:
         - "Greek tragedy (7,3)" -> [7, 3]
         - "Elliptical shape (4)" -> [4]
-        - "Safety equipment for a biker, say (5,6)" -> [5, 6]
+        - "Ladies and gents feel excited (5-4)" -> [5, 4]
 
         Args:
             clue_text: The clue text to parse
@@ -67,38 +59,10 @@ class CrosswordSolver:
         Returns:
             List of word lengths, or None if no pattern found
         """
-        # Look for patterns like (7), (3,5), (5,6), (7,3) at end of clue
-        pattern = r"\(([0-9,\s]+)\)$"
-        match = re.search(pattern, clue_text.strip())
-
-        if match:
-            length_str = match.group(1)
-            # Parse comma-separated lengths
-            try:
-                lengths = [int(x.strip()) for x in length_str.split(",")]
-                return lengths
-            except ValueError:
-                return None
-
-        return None
-
-    def validate_word_structure(self, answer: str, length_pattern: List[int]) -> bool:
-        """
-        Validate that answer matches expected word structure.
-
-        Args:
-            answer: The candidate answer
-            length_pattern: Expected word lengths
-
-        Returns:
-            True if answer matches the pattern
-        """
-        if sum(length_pattern) != len(answer):
-            return False
-
-        # For basic validation, just check the total length matches
-        # In a more sophisticated version, we could check word boundaries
-        return True
+        match = re.search(r"\((\d+(?:\s*[,-]\s*\d+)*)\)$", clue_text.strip())
+        if not match:
+            return None
+        return [int(length) for length in re.findall(r"\d+", match.group(1))]
 
     def solve(self, puzzle: CrosswordPuzzle, verbose: bool = False) -> CrosswordPuzzle:
         """
@@ -115,30 +79,13 @@ class CrosswordSolver:
         puzzle.reset()
 
         if verbose:
-            logging.info(f"Solving puzzle with {len(puzzle.clues)} clues")
-            logging.info(f"Grid size: {puzzle.width}x{puzzle.height}")
+            logger.info(f"Solving puzzle with {len(puzzle.clues)} clues")
+            logger.info(f"Grid size: {puzzle.width}x{puzzle.height}")
 
         # Always use LLM to solve the puzzle even if answers are provided in the data
         if verbose:
-            logging.info("Using LLM to generate answers for all clues.")
+            logger.info("Using LLM to generate answers for all clues.")
         return self._solve_with_llm(puzzle, verbose)
-
-    def _solve_with_answers(
-        self, puzzle: CrosswordPuzzle, verbose: bool
-    ) -> CrosswordPuzzle:
-        """
-        Solve the puzzle using provided answers.
-
-        Args:
-            puzzle: The crossword puzzle with answers.
-            verbose: Whether to print verbose output.
-
-        Returns:
-            The solved puzzle.
-        """
-        # Simply reveal all answers
-        puzzle.reveal_all()
-        return puzzle
 
     def _solve_with_llm(
         self, puzzle: CrosswordPuzzle, verbose: bool
@@ -156,12 +103,12 @@ class CrosswordSolver:
         # 1. First, identify puzzle difficulty to adjust our strategy
         difficulty = self._determine_difficulty(puzzle)
         if verbose:
-            logging.info(f"Determined puzzle difficulty: {difficulty}")
+            logger.info(f"Determined puzzle difficulty: {difficulty}")
 
         # 2. Generate candidate answers for each clue
         candidates = self._generate_candidate_answers(puzzle, difficulty, verbose)
         if verbose:
-            logging.info(
+            logger.info(
                 f"Generated {sum(len(cands) for cands in candidates.values())} candidate answers"
             )
 
@@ -210,30 +157,32 @@ class CrosswordSolver:
         Returns:
             Dictionary mapping clue indexes to lists of candidate answers.
         """
-        candidates = {}
+        starts = range(0, len(puzzle.clues), BATCH_SIZE)
 
-        # Process clues in batches to reduce API calls
-        batch_size = 5  # Process 5 clues at a time
-        for i in range(0, len(puzzle.clues), batch_size):
-            batch_clues = puzzle.clues[i : i + batch_size]
+        def generate(start: int) -> Dict[int, List[str]]:
+            batch = puzzle.clues[start : start + BATCH_SIZE]
+            try:
+                return self._generate_batch_candidates(batch, difficulty)
+            except LLMError as error:
+                logger.error("No answers for clues from %d: %s", start + 1, error)
+                return {}
 
-            if verbose:
-                logging.info(
-                    f"Processing batch of {len(batch_clues)} clues ({i+1} to {min(i+batch_size, len(puzzle.clues))})"
+        with ThreadPoolExecutor(MAX_PARALLEL_CALLS) as pool:
+            batches = list(pool.map(generate, starts))
+
+        candidates = {
+            index: batches[index // BATCH_SIZE].get(index % BATCH_SIZE, [])
+            for index in range(len(puzzle.clues))
+        }
+
+        if verbose:
+            for index, clue in enumerate(puzzle.clues):
+                logger.info(
+                    "Clue %d: '%s' - Top candidates: %s",
+                    index + 1,
+                    clue.text,
+                    candidates[index][:3],
                 )
-
-            # Generate candidates for this batch
-            batch_candidates = self._generate_batch_candidates(batch_clues, difficulty)
-
-            # Store the candidates
-            for idx, clue in enumerate(batch_clues):
-                clue_index = puzzle.clues.index(clue)
-                candidates[clue_index] = batch_candidates.get(idx, [])
-
-                if verbose and candidates[clue_index]:
-                    logging.info(
-                        f"Clue {clue_index+1}: '{clue.text}' - Top candidates: {candidates[clue_index][:3]}"
-                    )
 
         return candidates
 
@@ -250,9 +199,15 @@ class CrosswordSolver:
         Returns:
             Dictionary mapping batch indexes to lists of candidate answers.
         """
-        # Prepare the prompt based on difficulty
+        reply = self.llm.ask(
+            self._system_prompt(difficulty), self._user_prompt(clues)
+        )
+        return parse_candidates(reply, clues)
+
+    def _system_prompt(self, difficulty: str) -> str:
+        """Return the system prompt for the given difficulty."""
         if difficulty == "cryptic":
-            system_prompt = """
+            return """
             You are an expert crossword solver specializing in cryptic clues. Cryptic clues often contain wordplay and misleading definitions.
             For each clue, provide the most likely answer and explain your reasoning.
             Here are some common types of cryptic clues:
@@ -262,101 +217,46 @@ class CrosswordSolver:
             4. Charades: The answer is broken into parts, each clued separately.
             5. Container: One word is placed inside another, indicated by "in", "within", "around".
             """
-        elif difficulty == "hard":
-            system_prompt = """
+        if difficulty == "hard":
+            return """
             You are an expert crossword solver with extensive knowledge of vocabulary, trivia, and wordplay.
             For each clue, provide the most likely answer and explain your reasoning briefly.
             """
-        else:
-            system_prompt = """
+        return """
             You are helping to solve a crossword puzzle.
             For each clue, provide the most likely answer that fits the length requirement.
             """
 
-        # Prepare the user prompt with enhanced structure information
-        user_prompt = "Please solve the following crossword clues:\n\n"
-        for idx, clue in enumerate(clues):
-            # Parse length pattern for enhanced prompting
-            length_pattern = self.parse_length_pattern(clue.text)
-
-            if length_pattern and len(length_pattern) > 1:
-                structure_hint = (
-                    f" (This is {len(length_pattern)} words: "
-                    f"{'+'.join(map(str, length_pattern))} letters)"
-                )
-            else:
-                structure_hint = f" ({clue.length} letters)"
-
-            user_prompt += f"{idx+1}. {clue.text}{structure_hint}\n"
-
-        user_prompt += (
-            "\nFor each clue, provide the best answer and any "
-            "alternatives. For multi-word answers, provide them "
-            "as single words without spaces (e.g., 'OEDIPUSREX' "
-            "not 'OEDIPUS REX'). Format your response as a JSON "
-            "object with clue numbers as keys and arrays of "
-            "possible answers as values. List the most likely "
-            "answer first."
+    def _user_prompt(self, clues: List[Clue]) -> str:
+        """Return the user prompt: the clues, then the required reply format."""
+        lines = [
+            f"{index + 1}. {self._describe_clue(clue)}"
+            for index, clue in enumerate(clues)
+        ]
+        return (
+            "Please solve the following crossword clues:\n\n"
+            + "\n".join(lines)
+            + "\n\n"
+            + self._reply_instructions()
         )
 
-        # Make the API call with retries
-        for attempt in range(self.max_retries):
-            try:
-                response = self.client.chat.completions.create(
-                    model=self.model,
-                    response_format={"type": "json_object"},
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                )
+    def _describe_clue(self, clue: Clue) -> str:
+        """Return the clue text with its answer length and word structure."""
+        words = self.parse_length_pattern(clue.text)
+        if words and len(words) > 1:
+            lengths = "+".join(map(str, words))
+            return f"{clue.text} (This is {len(words)} words: {lengths} letters)"
+        return f"{clue.text} ({clue.length} letters)"
 
-                # Extract and parse the response
-                response_text = response.choices[0].message.content
-
-                # Handle the response
-                try:
-                    import json
-
-                    answers_dict = json.loads(response_text)
-
-                    # Convert to our expected format
-                    result = {}
-                    for idx in range(len(clues)):
-                        key = str(
-                            idx + 1
-                        )  # The keys in the response should be "1", "2", etc.
-                        if key in answers_dict:
-                            # Get the answers, ensure they're uppercase and the right length
-                            answers = answers_dict[key]
-                            if isinstance(answers, list):
-                                filtered_answers = [
-                                    answer.upper()
-                                    for answer in answers
-                                    if isinstance(answer, str)
-                                    and len(answer.strip()) == clues[idx].length
-                                ]
-                                result[idx] = filtered_answers
-                            elif isinstance(answers, str):
-                                # Handle case where LLM returns a single string instead of a list
-                                if len(answers.strip()) == clues[idx].length:
-                                    result[idx] = [answers.upper()]
-
-                    return result
-                except Exception as e:
-                    logging.error(f"Error parsing LLM response: {e}")
-                    logging.error(f"Response was: {response_text}")
-                    # Continue with retry
-
-            except Exception as e:
-                logging.error(f"API call attempt {attempt+1} failed: {e}")
-
-                if attempt < self.max_retries - 1:
-                    time.sleep(self.retry_delay)
-                    continue
-
-        # If all retries failed, return empty results
-        return {idx: [] for idx in range(len(clues))}
+    def _reply_instructions(self) -> str:
+        """Return the part of the user prompt that asks for JSON."""
+        return (
+            "For each clue, provide the best answer and any alternatives. "
+            "For multi-word answers, provide them as single words without spaces "
+            "(e.g., 'OEDIPUSREX' not 'OEDIPUS REX'). Format your response as a JSON "
+            "object with clue numbers as keys and arrays of possible answers as "
+            "values. List the most likely answer first."
+        )
 
     def _solve_with_constraints(
         self, puzzle: CrosswordPuzzle, candidates: Dict[int, List[str]], verbose: bool
@@ -381,7 +281,7 @@ class CrosswordSolver:
         success = self._backtrack(puzzle, sorted_clue_indices, candidates, 0, verbose)
 
         if not success and verbose:
-            logging.warning("Backtracking failed to find a complete solution.")
+            logger.warning("Backtracking failed to find a complete solution.")
 
         return puzzle
 
@@ -420,7 +320,7 @@ class CrosswordSolver:
             if self._is_compatible(puzzle, clue, candidate):
                 # Try this candidate
                 if verbose:
-                    logging.info(
+                    logger.info(
                         f"Trying '{candidate}' for clue {clue_idx+1}: '{clue.text}'"
                     )
 

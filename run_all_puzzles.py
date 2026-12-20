@@ -4,6 +4,7 @@ Run all crossword puzzles in sequence to test the solver.
 
 import os
 import argparse
+import logging
 import time
 from dotenv import load_dotenv
 from tabulate import tabulate
@@ -14,12 +15,12 @@ from main import solve_puzzle
 load_dotenv()
 
 
-def run_all_puzzles(model="gpt-4o", verbose=False):
+def run_all_puzzles(model=None, verbose=False):
     """
     Run all puzzles in sequence and report results.
 
     Args:
-        model: The OpenAI model to use.
+        model: The Azure deployment to use. Read from the environment if omitted.
         verbose: Whether to print verbose output.
     """
     puzzle_files = [
@@ -86,8 +87,8 @@ def main():
     parser.add_argument(
         "--model",
         type=str,
-        default="gpt-4o",
-        help="OpenAI model to use",
+        default=None,
+        help="Azure OpenAI deployment to use (default: AZURE_OPENAI_DEPLOYMENT or gpt-4o)",
     )
     parser.add_argument(
         "--verbose",
@@ -96,6 +97,11 @@ def main():
     )
 
     args = parser.parse_args()
+
+    logging.basicConfig(
+        level=logging.INFO if args.verbose else logging.WARNING,
+        format="%(asctime)s - %(levelname)s - %(message)s",
+    )
 
     run_all_puzzles(model=args.model, verbose=args.verbose)
 

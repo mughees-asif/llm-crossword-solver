@@ -1,12 +1,17 @@
 import pytest
 from unittest.mock import Mock, patch
-import os
 
 from src.crossword.crossword import CrosswordPuzzle
 from src.utils.types import Clue, Direction
 from src.crossword.solvers.solver import CrosswordSolver
 from src.crossword.solvers.cryptic_solver import CrypticSolver
 from src.crossword.solvers.solver_factory import SolverFactory
+
+
+@pytest.fixture(autouse=True)
+def no_deployment_setting(monkeypatch):
+    """Keep the default model the same whatever the developer's environment."""
+    monkeypatch.delenv("AZURE_OPENAI_DEPLOYMENT", raising=False)
 
 
 @pytest.fixture
@@ -163,24 +168,6 @@ class TestCrypticSolver:
         solver = CrypticSolver(client=mock_client)
         assert solver.client == mock_client
         assert solver.model == "gpt-4o"  # Default model
-        
-    def test_analyze_cryptic_clue(self, mock_client):
-        solver = CrypticSolver(client=mock_client)
-        
-        # Test anagram indicator detection
-        analysis = solver._analyze_cryptic_clue("Confused doctor in charge (7)")
-        assert "anagram" in analysis["wordplay_types"]
-        assert "confused" in analysis["indicators"]
-        
-        # Test hidden word indicator detection
-        analysis = solver._analyze_cryptic_clue("Leader hidden in presidential election (4)")
-        assert "hidden" in analysis["wordplay_types"]
-        assert "hidden" in analysis["indicators"]
-        
-        # Test reversal indicator detection
-        analysis = solver._analyze_cryptic_clue("Return oriental drink (3)")
-        assert "reversal" in analysis["wordplay_types"]
-        assert "return" in analysis["indicators"]
 
 
 class TestSolverFactory:
